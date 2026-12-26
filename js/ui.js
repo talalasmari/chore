@@ -6,6 +6,7 @@ const UI = {
   name: '', covered: false, dirty: false, touch: matchMedia('(pointer:coarse)').matches,
   show(name, html) {
     this.name = name; this.covered = !['title', ''].includes(name); const s = $('#screen'); s.innerHTML = html; s.scrollTop = 0; if (name) $('#banner').className = '';
+    if (Net.on && !['connecting', 'reconnecting'].includes(name)) { const box = s.querySelector('.head') || s.querySelector('.card'); if (box) { box.insertAdjacentHTML('beforeend', Voice.button(box.matches('.card') ? 'corner' : '')); Voice.paint(); } }
     const f = s.querySelector('.go') || s.querySelector('button'); if (f && !this.touch) f.focus({ preventScroll: true });
     $('#hud').hidden = !(G.running || G.paused); $('#touch').hidden = !(this.touch && G.running && !G.paused);
   },
@@ -45,6 +46,12 @@ const UI = {
     const used = save.slots.filter((_, k) => k !== i).map(s => s.input), pads = Input.pads.map((_, n) => 'pad' + n).filter(p => !used.includes(p));
     const opts = i === 0 ? ['keys', ...pads] : ['keys', ...pads, 'bot', 'off'], s = save.slots[i]; s.input = opts[(opts.indexOf(s.input) + 1) % opts.length]; persist();
   },
+  // Every critter at once. done(kind) is called with the choice, or with nothing.
+  zoo(now, col, done) {
+    this.show(Net.on ? 'netset' : 'critters', `<div class="wash"></div><div class="card wide"><h2>${tr('Pick a critter')}</h2><div class="zoo">${KINDS.map((k, i) => `<button data-kind="${i}" aria-pressed="${i === now}"><canvas width="160" height="160" data-show="${i}" data-col="${col}"></canvas><b>${tr(k.name)}</b>${tr(k.who)}</button>`).join('')}</div><div class="acts"><button class="btn" id="back">${tr('Back')}</button></div></div>`);
+    this.on('[data-kind]', b => done(+b.dataset.kind)); this.on('#back', () => done()); this.refocus(`[data-kind="${now}"]`);
+  },
+  face: (i, c = `data-p="${i}"`) => `<button class="face" data-pick="${i}" aria-label="${tr('Pick a critter')}"><canvas width="260" height="260" ${c}></canvas></button>`,
   portrait(cv, kind, col, happy = 1) { const s = cv.width / 130, g = cv.getContext('2d'); g.setTransform(s, 0, 0, s, 0, 0); g.clearRect(0, 0, 130, 130); g.translate(62, 118); using(g, () => critter(kind, { t: performance.now() / 1000, col, air: false, run: 0, phase: 0 })); },
   lobby(mode, focus) {
     const n = G.mode !== 'demo'; if (n) G.startDemo();
@@ -52,7 +59,7 @@ const UI = {
     const lone = crew < 2;
     this.show('lobby', `<div class="wash"></div><div class="panel"><div class="head"><button class="btn small" id="back">${tr('Back')}</button><h2>${tr('Sign the crew list')}</h2><p>${tr(mode === 'turns' ? 'One chore per shift. Rivals haunt the gadgets.' : 'All aboard at once. Ring a bell to cause trouble.')}</p></div>
       <div class="berths">${save.slots.map((s, i) => { const k = save.keys[i]; return `<div class="berth ${s.input === 'off' ? 'off' : ''}" style="--c:${PCOL[i].main}">
-        <div class="port"><button class="btn small" data-c="${i}" data-d="-1" aria-label="${tr('Previous critter')}">‹</button><canvas width="260" height="260" data-p="${i}"></canvas><button class="btn small" data-c="${i}" data-d="1" aria-label="${tr('Next critter')}">›</button></div>
+        <div class="port"><button class="btn small" data-c="${i}" data-d="-1" aria-label="${tr('Previous critter')}">‹</button>${this.face(i)}<button class="btn small" data-c="${i}" data-d="1" aria-label="${tr('Next critter')}">›</button></div>
         <b>${nameOf(s)}</b>${tr(KINDS[s.kind].who)}
         <button class="btn small" data-i="${i}" aria-label="${tr('Berth {n} is played by {who}. Change', { n: i + 1, who: this.inputLabel(i) })}">${this.inputLabel(i)}</button>
         <div class="keys">${i === 0 && this.touch && s.input === 'keys' ? `<span>${tr('Use the buttons<br>on the screen')}</span>` : s.input === 'keys' ? this.keyOrder().map(([q, t]) => `<span><kbd>${keyName(k[q])}</kbd>${tr(t)}</span>`).join('') : s.input.startsWith('pad') ? `<span>${tr('Stick to move,<br>A to jump, B to act')}</span>` : s.input === 'bot' ? `<span>${tr('Plays by itself')}</span>` : `<span>${tr('Press Empty to<br>add someone')}</span>`}</div>${mode === 'turns' && !['bot', 'off'].includes(s.input) ? this.autoButton(i) : ''}</div>`; }).join('')}</div>
@@ -60,23 +67,23 @@ const UI = {
       <button class="btn go" id="start" ${lone ? 'disabled' : ''}>${tr(lone ? 'Add a rival' : 'Dive!')}</button></div></div>`);
     this.on('#back', () => this.title()); this.on('#start', () => this.play(mode, save.boat));
     this.on('[data-c]', b => { const s = save.slots[+b.dataset.c]; s.kind = (s.kind + +b.dataset.d + KINDS.length) % KINDS.length; persist(); this.lobby(mode, `[data-c="${b.dataset.c}"][data-d="${b.dataset.d}"]`); });
+    this.on('[data-pick]', b => { const i = +b.dataset.pick; this.zoo(save.slots[i].kind, i, k => { if (k !== undefined) { save.slots[i].kind = k; persist(); } this.lobby(mode, `[data-pick="${i}"]`); }); });
     this.on('[data-i]', b => { this.cycleInput(+b.dataset.i); this.lobby(mode, `[data-i="${b.dataset.i}"]`); }); this.bindSeg(f => this.lobby(mode, f)); this.bindAuto(f => this.lobby(mode, f)); this.refocus(focus);
   },
   trial(focus) {
     if (save.boat < 0) { save.boat = 0; persist(); }
     const best = save.best[G.bestKey(save.boat, save.level)], s = save.slots[0];
-    this.show('trial', `<div class="wash"></div><div class="card"><h2>${tr('Time trial')}</h2><p>${tr('Five chores, same every time. The gadgets run on a steady rhythm you can learn. Every bump adds {n} seconds.', { n: TRIAL_PENALTY })}</p>
-      <div class="opts" style="color:inherit">${this.levelSeg()}${this.boatPick(false)}${this.seg('Critter', 'x', KINDS.map((k, i) => [i, k.name])).replace(/data-k="x"/g, 'data-kind').replace(/aria-pressed="\w+"/g, m => m).replace('class="seg"', 'class="seg" style="flex-wrap:wrap"')}</div>
+    this.show('trial', `<div class="wash"></div><div class="card trial"><h2>${tr('Time trial')}</h2><p>${tr('Five chores, same every time. The gadgets run on a steady rhythm you can learn. Every bump adds {n} seconds.', { n: TRIAL_PENALTY })}</p>
+      <div class="opts" style="color:inherit">${this.levelSeg()}${this.boatPick(false)}<div class="opt"><span>${tr('Critter')}</span><button class="btn who" id="who"><canvas width="88" height="88" data-show="${s.kind}" data-col="0"></canvas>${tr(KINDS[s.kind].name)}</button></div></div>
       <table><tr><td>${tr('Your best')}</td><td>${best ? fmt(best) : tr('Not set yet')}</td></tr>${G.medals(save.level, save.boat).map(([n, t]) => `<tr><td>${tr(n)}</td><td>${tr('under {t}', { t: fmt(t) })}</td></tr>`).join('')}</table>
       <div class="acts"><button class="btn go" id="start">${tr('Start the clock')}</button><button class="btn" id="back">${tr('Back')}</button></div></div>`);
-    const kinds = document.querySelectorAll('#screen [data-kind]'); kinds.forEach((b, i) => b.setAttribute('aria-pressed', i === s.kind));
-    this.on('[data-kind]', b => { s.kind = +b.dataset.v; persist(); kinds.forEach((q, i) => q.setAttribute('aria-pressed', i === s.kind)); });
+    this.on('#who', () => this.zoo(s.kind, 0, k => { if (k !== undefined) { s.kind = k; persist(); } this.trial('#who'); }));
     this.on('#start', () => this.play('trial', save.boat)); this.on('#back', () => this.title()); this.bindSeg(f => this.trial(f)); this.refocus(focus);
   },
   settings(back, focus) {
     const L = Object.fromEntries(this.keyOrder()), guest = Net.on && !Net.host; // a guest changes their own things, the rules are the host's
     this.show('settings', `<div class="wash"></div><div class="card wide"><div class="lang"><h2>${tr('Settings')}</h2><div class="seg" role="group" aria-label="${tr('Language')}">${[['en', 'English'], ['ar', 'العربية']].map(([v, n]) => `<button lang="${v}" data-lang="${v}" aria-pressed="${save.lang === v}">${n}</button>`).join('')}</div></div><div class="cols"><div><div class="set">
-      <label for="sfx">${tr('Sounds')}</label><input type="range" id="sfx" min="0" max="1" step=".05" value="${save.sfx}"><label for="music">${tr('Music')}</label><input type="range" id="music" min="0" max="1" step=".05" value="${save.music}">
+      <label for="sfx">${tr('Sounds')}</label><input type="range" id="sfx" min="0" max="1" step=".05" value="${save.sfx}"><label for="music">${tr('Music')}</label><input type="range" id="music" min="0" max="1" step=".05" value="${save.music}">${Net.on ? `<label for="voices">${tr('Friends’ voices')}</label><input type="range" id="voices" min="0" max="1" step=".05" value="${save.voices}">` : ''}
       <span>${tr('Screen shake')}</span><div>${this.seg('', 'shake', [[true, 'On'], [false, 'Off']])}</div></div>
       ${guest ? `<p class="note">${tr('The host picks the rules, boat and difficulty.')}</p>` : `<h3>${tr('Take turns rules')}</h3><div class="set"><span>${tr('Shift timer')}</span><div>${this.seg('', 'timed', [[true, 'On'], [false, 'Off']])}</div>
       <span>${tr('Seconds per shift')}</span><div>${this.seg('', 'shift', [10, 15, 20, 30, 45, 60].map(n => [n, n]), !save.timed)}</div>
@@ -87,6 +94,7 @@ const UI = {
       <p class="note">${tr('Pick the players whose gremlin should jump to the best trap by itself.')}${G.paused ? ' ' + tr('A new difficulty starts with the next game.') : ''}</p>`}</div></div>
       <div class="acts"><button class="btn go" id="back">${tr('Done')}</button><button class="btn" id="reset">${tr('Reset keys')}</button>${document.fullscreenEnabled ? `<button class="btn" id="full">${tr('Full screen')}</button>` : ''}</div></div>`);
     for (const id of ['sfx', 'music']) $('#' + id).addEventListener('input', e => { save[id] = +e.target.value; Sound.start(); Sound.volumes(); persist(); if (id === 'sfx') Sound.play('grab'); });
+    if (Net.on) $('#voices').addEventListener('input', e => { save.voices = +e.target.value; persist(); Voice.volume(); });
     this.on('[data-b]', b => { const [i, q] = b.dataset.b; b.textContent = tr('Press…'); Input.capture = code => { if (code !== 'Escape') { for (const k of save.keys) for (const z in k) if (k[z] === code) k[z] = save.keys[i][q]; save.keys[i][q] = code; persist(); } this.settings(back, `[data-b="${i}${q}"]`); }; });
     this.on('[data-lang]', b => { save.lang = b.dataset.lang; persist(); applyLang(); this.settings(back, `[data-lang="${save.lang}"]`); });
     this.on('#reset', () => { save.keys = structuredClone(DEFAULT_KEYS); persist(); this.settings(back, '#reset'); }); this.on('#back', () => { Input.capture = null; back(); });
@@ -131,8 +139,8 @@ const UI = {
     const filled = seats.filter(s => s.input !== 'off').length, friends = seats.some(s => s.input === 'net'), k = save.keys[0], pad = save.slots[0].input.startsWith('pad');
     const berth = (s, i) => {
       const own = me(s) && (host ? i === 0 : true), couch = host && me(s) && i > 0 && s.input !== 'bot', bot = s.input === 'bot', free = s.input === 'off', edit = own || couch || host && bot, keys = save.keys[host ? i : 0];
-      return `<div class="berth ${free ? 'off' : ''}" style="--c:${PCOL[i].main}"><div class="port">${edit ? `<button class="btn small" data-c="${i}" data-d="-1" aria-label="${tr('Previous critter')}">‹</button>` : '<i></i>'}<canvas width="260" height="260" data-p="${i}"></canvas>${edit ? `<button class="btn small" data-c="${i}" data-d="1" aria-label="${tr('Next critter')}">›</button>` : '<i></i>'}</div>
-        <b>${free ? tr('Free berth') : nameOf(s)}</b>${free ? tr('Open to a friend') : own ? tr('You') : s.owner === 'H' && !host && s.input !== 'bot' ? tr('The host') : tr(KINDS[s.kind].who)}
+      return `<div class="berth ${free ? 'off' : ''}" style="--c:${PCOL[i].main}"><div class="port">${edit ? `<button class="btn small" data-c="${i}" data-d="-1" aria-label="${tr('Previous critter')}">‹</button>` : '<i></i>'}${edit ? this.face(i) : `<canvas width="260" height="260" data-p="${i}"></canvas>`}${edit ? `<button class="btn small" data-c="${i}" data-d="1" aria-label="${tr('Next critter')}">›</button>` : '<i></i>'}</div>
+        <b>${free ? tr('Free berth') : nameOf(s)}${Voice.badge(s)}</b>${free ? tr('Open to a friend') : own ? tr('You') : s.owner === 'H' && !host && s.input !== 'bot' ? tr('The host') : tr(KINDS[s.kind].who)}
         ${own ? `<button class="btn small" data-own>${pad ? tr('Gamepad {n}', { n: +save.slots[0].input[3] + 1 }) : tr(this.touch ? 'Touch' : 'Keyboard')}</button>${this.touch && !pad ? `<div class="keys"><span>${tr('Use the buttons<br>on the screen')}</span></div>` : pad ? `<div class="keys"><span>${tr('Stick to move,<br>A to jump, B to act')}</span></div>` : `<div class="keys pickk">${this.keyOrder().map(([q, t]) => `<button data-key="${q}" aria-label="${tr(t)}: ${keyName(k[q])}. ${tr('Change key')}"><kbd>${this.cap === q ? '…' : keyName(k[q])}</kbd>${tr(t)}</button>`).join('')}</div>`}${mode === 'turns' ? this.autoButton(0) : ''}`
         : host && (free || bot || couch) ? `<button class="btn small" data-i="${i}">${tr(free ? 'Open' : bot ? 'Computer' : 'Keyboard')}</button><div class="keys">${couch ? this.keyOrder().map(([q, t]) => `<span><kbd>${keyName(keys[q])}</kbd>${tr(t)}</span>`).join('') : `<span>${tr(free ? 'A friend can join here,<br>or press Open to change' : 'Plays by itself')}</span>`}</div>${couch && mode === 'turns' ? this.autoButton(i) : ''}`
         : free ? '' : `<div class="keys"><span class="state ${s.ready || bot ? 'ok' : ''}">${tr(bot ? 'Computer' : s.ready ? 'Ready' : 'Getting ready')}</span></div>${host && s.input === 'net' ? `<button class="btn small" data-kick="${i}">${tr('Remove')}</button>` : ''}`}</div>`;
@@ -149,7 +157,8 @@ const UI = {
     this.on('#send', () => navigator.share({ title: 'Chore Overboard', text: tr('Join my game! Code: {code}', { code: Net.code }), url: Net.link() }).catch(() => {}));
     this.on('[data-mode]', b => { Net.mode = b.dataset.mode; again(`[data-mode="${b.dataset.mode}"]`); });
     this.on('[data-kick]', b => Net.kick(+b.dataset.kick));
-    this.on('[data-c]', b => { const i = +b.dataset.c, n = host ? i : 0, s = save.slots[n]; s.kind = (seats[i].kind + +b.dataset.d + KINDS.length) % KINDS.length; seats[i].kind = s.kind; persist(); again(`[data-c="${i}"][data-d="${b.dataset.d}"]`); });
+    this.on('[data-c]', b => { const i = +b.dataset.c; save.slots[host ? i : 0].kind = seats[i].kind = (seats[i].kind + +b.dataset.d + KINDS.length) % KINDS.length; persist(); again(`[data-c="${i}"][data-d="${b.dataset.d}"]`); });
+    this.on('[data-pick]', b => { const i = +b.dataset.pick, who = seats[i].owner; this.zoo(seats[i].kind, i, k => { const j = host ? i : Net.seats.findIndex(me); if (k !== undefined && j >= 0 && Net.seats[j].owner === who) { save.slots[host ? j : 0].kind = Net.seats[j].kind = k; persist(); } if (host) Net.share(); else Net.sendMe(); this.netLobby(`[data-pick="${j}"]`); }); });
     this.on('[data-i]', b => { const i = +b.dataset.i, s = seats[i], next = { off: 'bot', bot: 'keys' }[s.input] || 'off'; Object.assign(s, { input: next, owner: next === 'off' ? '' : 'H', kind: save.slots[i].kind, name: '', ready: false }); if (next === 'bot') s.owner = ''; again(`[data-i="${i}"]`); });
     this.on('[data-own]', () => { const o = ['keys', ...Input.pads.map((_, n) => 'pad' + n)], s = save.slots[0]; s.input = o[(o.indexOf(s.input) + 1) % o.length]; persist(); this.netLobby('[data-own]'); });
     this.on('[data-key]', b => { const q = b.dataset.key; this.cap = q; b.querySelector('kbd').textContent = '…'; this.toast(tr('Press a key')); Input.capture = code => { this.cap = null; $('#toast').className = ''; if (code !== 'Escape') { for (const z in k) if (k[z] === code) k[z] = k[q]; k[q] = code; persist(); } if (this.name === 'netlobby') this.netLobby(`[data-key="${q}"]`); }; });
@@ -183,8 +192,8 @@ const UI = {
 
   buildHud() {
     const h = $('#hud'); if (G.mode === 'demo') return; h.hidden = false;
-    h.innerHTML = `<div class="top"><button class="btn sq" id="pz" aria-label="${tr('Pause')}">II</button>${G.mode !== 'practice' ? '<div class="clock"></div>' : ''}<div class="hearts"></div>${Net.live ? '<div class="ping"></div>' : ''}</div>${G.mode === 'practice' ? '<div class="lesson"></div>' : '<div class="list"></div>'}<div class="crew"></div>`;
-    $('#pz').addEventListener('click', () => this.pause()); this.clockEl = h.querySelector('.clock'); this.dirty = true; this.clockText = ''; this.pingEl = h.querySelector('.ping'); this.pingAt = 0;
+    h.innerHTML = `<div class="top"><button class="btn sq" id="pz" aria-label="${tr('Pause')}">II</button>${Net.live ? Voice.button('sq') : ''}${G.mode !== 'practice' ? '<div class="clock"></div>' : ''}<div class="hearts"></div>${Net.live ? '<div class="ping"></div>' : ''}</div>${G.mode === 'practice' ? '<div class="lesson"></div>' : '<div class="list"></div>'}<div class="crew"></div>`;
+    $('#pz').addEventListener('click', () => this.pause()); this.clockEl = h.querySelector('.clock'); this.dirty = true; this.clockText = ''; this.pingEl = h.querySelector('.ping'); this.pingAt = 0; if (Net.live) Voice.paint();
   },
   hud() {
     if (!G.running) return;
@@ -197,8 +206,8 @@ const UI = {
     const solo = G.mode !== 'scramble' || G.watched().filter(c => !c.bot).length === 1;
     h.querySelector('.list').innerHTML = `<b>${G.mode === 'turns' ? tr('{who}’s chores', { who: nameOf(me) }) : tr('Chores')}</b><ul>${G.list.map(id => `<li class="${solo && me.done.has(id) ? 'ok' : solo && me.carry === id ? 'now' : ''}">${tr(CHORES[id].name)}</li>`).join('')}</ul>`;
     if (G.mode !== 'trial') {
-      h.querySelector('.crew').innerHTML = G.crew.map(c => `<div class="tag ${G.mode === 'turns' && c === me ? 'up' : ''}" style="--c:${PCOL[c.slot].main}"><canvas width="88" height="88" data-p="${c.slot}"></canvas><span><b>${nameOf(c)}</b>${G.mode === 'turns' ? `<span>${c === me ? tr('On shift') : c.bonus ? tr('Haunting, +{n}s saved', { n: c.bonus }) : tr('Haunting')}</span>` : ''}<div class="pips">${G.list.map((_, i) => `<i class="${i < c.done.size ? 'on' : ''}"></i>`).join('')}</div></span></div>`).join('');
-      h.querySelectorAll('canvas').forEach((cv, i) => this.portrait(cv, G.crew[i].kind, PCOL[G.crew[i].slot].main));
+      h.querySelector('.crew').innerHTML = G.crew.map(c => `<div class="tag ${G.mode === 'turns' && c === me ? 'up' : ''}" style="--c:${PCOL[c.slot].main}"><canvas width="88" height="88" data-p="${c.slot}"></canvas><span><b>${nameOf(c)}${Net.live ? Voice.badge(Net.cast[c.slot]) : ''}</b>${G.mode === 'turns' ? `<span>${c === me ? tr('On shift') : c.bonus ? tr('Haunting, +{n}s saved', { n: c.bonus }) : tr('Haunting')}</span>` : ''}<div class="pips">${G.list.map((_, i) => `<i class="${i < c.done.size ? 'on' : ''}"></i>`).join('')}</div></span></div>`).join('');
+      if (Net.live) Voice.paint(); h.querySelectorAll('canvas').forEach((cv, i) => this.portrait(cv, G.crew[i].kind, PCOL[G.crew[i].slot].main));
     }
   },
   humans() { return G.crew.filter(c => !c.bot).length; },
@@ -225,6 +234,7 @@ const UI = {
   },
   onKey(e) {
     if (e.code === 'Escape' || e.code === 'KeyP' && G.running) { if (this.name === 'pause') this.resume(); else if (G.running && !G.paused) this.pause(); else { const b = $('#screen #back'); if (b) b.click(); } return; }
+    if (e.code === 'KeyM' && !e.repeat && Net.on && !Input.capture && e.target.tagName !== 'INPUT' && !save.keys.some(k => Object.values(k).includes('KeyM'))) return Voice.toggle();
     if (!this.name || /^(text|)$/.test(e.target.type || 'x') && e.target.tagName === 'INPUT') return; const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.code];
     if (m && !(e.target.type === 'range' && m[0])) { e.preventDefault(); this.move(...m); }
   },
@@ -250,6 +260,7 @@ function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min((now - last) / 1000 || 0, .1); last = now; Input.poll(); UI.padMenu();
   if (!G.paused && G.state !== 'finished') { acc += dt; let n = 0; while (acc >= STEP && n++ < 14) { G.step(STEP); Input.consume(); acc -= STEP; } if (n >= 14) acc = 0; }
   if (UI.name && UI.name !== 'pause') Input.consume();
+  if (UI.name) document.querySelectorAll('#screen canvas[data-show]').forEach(c => UI.portrait(c, +c.dataset.show, PCOL[+c.dataset.col].main));
   if (UI.name === 'netlobby') document.querySelectorAll('#screen canvas').forEach(c => { const i = +c.dataset.p; UI.portrait(c, Net.seats[i].kind, PCOL[i].main); });
   if (UI.name === 'lobby') document.querySelectorAll('#screen canvas').forEach(c => { const i = +c.dataset.p; UI.portrait(c, save.slots[i].kind, PCOL[i].main); });
   Render.frame(clamp(acc / STEP, 0, 1), dt, now / 1000); UI.hud();

@@ -22,25 +22,26 @@ function eye(x, y, r, blink, stun) {
 const SKIN = { otter: ['#a86b43', '#f4d9b0'], puffin: ['#2f3a5c', '#fff8ec'], axolotl: ['#ffb1c4', '#ffe3ea'], crab: ['#ff7a45', '#ffd2a8'], puffer: ['#ffd84f', '#fff6d2'], turtle: ['#7db35a', '#e6eeb0'] };
 // Feet at 0,0, looking right, about 90 tall. o: {phase, run, air, stun, duck, work, t, col, carry}
 function critter(kind, o) {
-  const id = KINDS[kind].id, [skin, belly] = SKIN[id], t = o.t || 0, run = o.run || 0, bob = Math.abs(Math.sin(o.phase || 0)) * 5 * run + Math.sin(t * 3 + kind) * 1.2 * (1 - run);
-  const blink = (t + kind * .7) % 3.4 < .12, sw = Math.sin(o.phase || 0), foot = { otter: '#7a4a2c', puffin: '#ff9a3d', axolotl: '#ff8fab', crab: '#d9532a', puffer: '#ff9a3d', turtle: '#5f9142' }[id];
+  const id = KINDS[kind].id, N = CREW[id], [skin, belly] = SKIN[id], t = o.t || 0, run = o.run || 0, bob = Math.abs(Math.sin(o.phase || 0)) * 5 * run + Math.sin(t * 3 + kind) * 1.2 * (1 - run);
+  const blink = (t + kind * .7) % 3.4 < .12, sw = Math.sin(o.phase || 0), foot = { otter: '#7a4a2c', puffin: '#ff9a3d', axolotl: '#ff8fab', crab: '#d9532a', puffer: '#ff9a3d', turtle: '#5f9142' }[id] || N.foot;
   X.lineJoin = X.lineCap = 'round';
   // behind the body
+  if (N && N.back) { X.save(); X.translate(0, -bob); N.back(t, run); X.restore(); }
   if (id === 'otter') { X.save(); X.translate(-16, -20); X.rotate(-.5 + Math.sin(t * 4) * .12 - run * .3); el(-15, 0, 20, 7, skin, 4); X.restore(); }
   if (id === 'turtle') { el(-15, -40 - bob, 24, 29, '#4d7a4a', 4); el(-19, -46 - bob, 9, 10, '#73a35f', 0); el(-22, -26 - bob, 6, 6, '#73a35f', 0); }
   if (id === 'crab') { el(-14, -44 - bob, 27, 27, '#f0c987', 4); X.beginPath(); for (let a = 0; a < 12; a += .3) X.lineTo(-14 + Math.cos(a) * (22 - a * 1.8), -44 - bob + Math.sin(a) * (22 - a * 1.8)); X.lineWidth = 3.5; X.strokeStyle = '#b07b3a'; X.stroke(); }
   if (id === 'puffer') for (let i = 0; i < 9; i++) { const a = Math.PI * .62 + i * .33, p = 33 + (o.stun ? 9 : 5); at(0, -44 - bob, () => pg([Math.cos(a - .1) * 28, Math.sin(a - .1) * 30, Math.cos(a) * p, Math.sin(a) * (p + 3), Math.cos(a + .1) * 28, Math.sin(a + .1) * 30], '#f0a92e', 3)); }
   if (id === 'puffin') { pg([-18, -30 - bob, -34, -16 - bob, -14, -14 - bob], skin, 4); }
   // feet
-  const step = o.air ? 5 : 11 * run; for (const s of [-1, 1]) { const f = sw * s; el(s * 9 * (1 - run * .5) + f * step, -5 - (o.air ? (s > 0 ? 7 : -1) : Math.max(0, Math.cos(o.phase || 0) * s) * 9 * run), 10, 6, foot, 3.5); }
+  const step = o.air ? 5 : 11 * run; if (!N || !N.noFeet) for (const s of [-1, 1]) { const f = sw * s; el(s * 9 * (1 - run * .5) + f * step, -5 - (o.air ? (s > 0 ? 7 : -1) : Math.max(0, Math.cos(o.phase || 0) * s) * 9 * run), 10, 6, foot, 3.5); }
   X.translate(0, -bob);
   if (id === 'axolotl') for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { X.save(); X.translate(s * 19, -70); X.rotate(s * (-.55 + i * .5) + Math.sin(t * 4 + i) * .08); el(s * 12, 0, 13, 4.5, '#ff5f8a', 3); X.restore(); }
   if (id === 'otter') for (const s of [-1, 1]) el(s * 17 - 2, -80, 7, 7, skin, 4);
   // body
-  if (id === 'puffer') el(0, -44, 30, 33, skin, 4); else { X.beginPath(); X.moveTo(-22, -20); X.bezierCurveTo(-27, -58, -25, -90, 1, -90); X.bezierCurveTo(27, -90, 28, -58, 23, -20); X.bezierCurveTo(20, -5, -19, -5, -22, -20); paint(skin, 4); }
-  el(5, -24, 14, 14, belly, 0);
+  if (id === 'puffer') el(0, -44, 30, 33, skin, 4); else if (N) N.body(skin); else { X.beginPath(); X.moveTo(-22, -20); X.bezierCurveTo(-27, -58, -25, -90, 1, -90); X.bezierCurveTo(27, -90, 28, -58, 23, -20); X.bezierCurveTo(20, -5, -19, -5, -22, -20); paint(skin, 4); }
+  if (!N || N.belly) el(5, -24, 14, 14, belly, 0);
   // face
-  switch (id) {
+  if (N) N.face(blink, o.stun); switch (id) {
     case 'otter': el(10, -59, 14, 10, belly, 0); el(13, -65, 5, 3.6, INK, 0); ln([13, -61, 13, -57], INK, 2.5); arc(9, -57, 4, 0, 2.6, INK, 2.5); eye(1, -71, 5, blink, o.stun); eye(18, -71, 5, blink, o.stun); ln([20, -58, 31, -60], INK, 1.8); ln([20, -55, 31, -53], INK, 1.8); break;
     case 'puffin': el(9, -67, 15, 14, '#fff8ec', 0); pg([15, -73, 40, -62, 15, -55], '#ff8a3d', 3.5); ln([23, -69, 22, -58], '#ffe08a', 4); eye(6, -69, 5.5, blink, o.stun); break;
     case 'axolotl': eye(-3, -68, 5, blink, o.stun); eye(18, -68, 5, blink, o.stun); arc(8, -62, 7, .3, Math.PI - .3, INK, 3); el(-7, -59, 4, 2.6, '#ff8fab', 0); el(21, -59, 4, 2.6, '#ff8fab', 0); break;
@@ -49,7 +50,7 @@ function critter(kind, o) {
     case 'turtle': eye(3, -70, 5.5, blink, o.stun); eye(19, -70, 5, blink, o.stun); path('M4 -58 Q14 -46 24 -58 Q14 -55 4 -58Z', '#fff8ec', 2.5); ln([-3, -80, 7, -78], INK, 3.5); ln([15, -78, 24, -80], INK, 3.5); break;
   }
   // neckerchief in the player's colour
-  if (o.col) { const y = id === 'puffer' ? -30 : -46; path(`M-23 ${y} Q2 ${y + 13} 25 ${y} L24 ${y + 8} Q2 ${y + 20} -24 ${y + 8}Z`, o.col, 3); pg([4, y + 11, 15, y + 25, -3, y + 23], o.col, 3); }
+  if (o.col) { const y = N ? N.neck : id === 'puffer' ? -30 : -46; path(`M-23 ${y} Q2 ${y + 13} 25 ${y} L24 ${y + 8} Q2 ${y + 20} -24 ${y + 8}Z`, o.col, 3); pg([4, y + 11, 15, y + 25, -3, y + 23], o.col, 3); }
   // arms
   const a1 = o.work ? -1.1 + Math.sin(t * 22) * .5 : o.air ? -2.1 : o.duck ? .4 : .75 - sw * .8 * run, a2 = o.work ? -.7 - Math.sin(t * 22) * .5 : o.air ? -1 : .9 + sw * .8 * run;
   const hand = (x, y, a, s) => { const hx = x + Math.cos(a) * 19 * s, hy = y + Math.sin(a) * 19; ln([x, y, hx, hy], INK, 14); ln([x, y, hx, hy], skin, 7.5); if (id === 'crab') { el(hx + 4 * s, hy, 9, 7.5, skin, 3.5); ln([hx + 5 * s, hy, hx + 13 * s, hy - 2], INK, 3); } return [hx, hy]; };

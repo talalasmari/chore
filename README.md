@@ -9,7 +9,7 @@ Open `index.html` in a browser. There is nothing to build or install. To put it 
 folder and embed it:
 
 ```html
-<iframe src="chore-overboard/index.html" width="960" height="540" allow="fullscreen; gamepad; autoplay; clipboard-write; web-share" style="border:0"></iframe>
+<iframe src="chore-overboard/index.html" width="960" height="540" allow="fullscreen; gamepad; autoplay; clipboard-write; web-share; microphone" style="border:0"></iframe>
 ```
 
 | Player | Left, right | Jump | Act, duck, slide |
@@ -22,6 +22,19 @@ folder and embed it:
 Keys, the shift timer (on or off, 10 to 60 seconds) and hearts (three or one) can be changed in Settings. Gamepads and touch also work.
 
 The game is in English and Arabic (right to left). Switch in Settings. All text is in `js/lang.js`.
+
+## Boats
+
+| Boat | What is different |
+|---|---|
+| Soggy Crumpet | Two tall bubble tubes. The easiest to learn |
+| Rusty Kettle | One way up, two ways down |
+| Frozen Pickle | Icy floors that you skid on, falling icicles |
+| Dim Sardine | The lights keep failing. Rattling traps glow. Tongues along the floor to jump over |
+| Dizzy Whelk | Waves tip the boat and throw everyone sideways. Hold Act to brace. Custard cannons |
+
+Each boat has 11 to 14 chores, some with three stops. Longer chores and the boat's own trouble get worse with the difficulty.
+Chore spots can be mixed up so they move every game, and Surprise boat picks a different boat each time.
 
 ## Playing online
 
@@ -39,6 +52,12 @@ The host picks the game, boat, difficulty and rules. A friend picks their name, 
 <script>window.CHORE_NET = { peer: { host: 'play.example.com', port: 443, path: '/', secure: true } };</script>
 ```
 
+### Voice
+
+In online games a microphone button sits in the top corner (or press M). It starts off, and the browser asks for permission the
+first time. Voices go straight between the devices, are not recorded, and stop when the button is off. Each player can turn down
+friends' voices in Settings. The page must be on `https://`. The code is in `js/voice.js`.
+
 All online code is in `js/net.js`. PeerJS is in `js/vendor/` (MIT licence).
 If one player gets a new version of the game, everyone needs it: change `version` in `js/net.js` when the messages change.
 
@@ -50,7 +69,9 @@ which moves their gremlin to the trap best placed to catch the sailor. They stil
 ## Where things are
 
 - `js/core.js`: input, saved settings, sound and music (all synthesised)
-- `js/world.js`: boats, chores and gadgets. Add a boat by adding an entry to `BOATS`
+- `js/world.js`: boats, chores and gadgets. Add a boat by adding an entry to `BOATS`. `WAVE`, `DARK` and `ICE_GRIP` tune the hazards
+- `js/places.js`: art for the three newer boats
+- `js/crew.js`: art for the newer critters
 - `js/critter.js`: movement. All control tuning is in `MOVE`
 - `js/game.js`: modes and rules. Timings are the constants at the top
 - `js/ai.js`: computer players

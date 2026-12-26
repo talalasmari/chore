@@ -71,7 +71,7 @@ const Net = {
         const L = this.wire(conn); L.id = 'H';
         L.welcome = m => { // the host has let us in
           if (done) return; done = true; clearTimeout(t); if (run !== this.run) { p.destroy(); return no(new Error('cancelled')); }
-          this.on = true; this.host = false; this.me = String(m.id).slice(0, 8); this.code = code; this.cast = null; save.slots[0].kind = num(m.kind, 0, KINDS.length - 1) | 0; persist(); this.links = [L]; this.beat(); ok();
+          this.on = true; this.host = false; this.me = String(m.id).slice(0, 8); this.code = code; this.cast = null; save.slots[0].kind = num(m.kind, 0, KINDS.length - 1) | 0; persist(); this.links = [L]; Voice.reset(); this.beat(); ok();
         };
         L.refuse = why => fail(why);
         conn.on('open', () => this.post(L, { t: 'hello', v: NET.version, token: this.token(), kind: save.slots[0].kind, name: save.nick }));
@@ -91,7 +91,7 @@ const Net = {
   },
   greet(conn) { const L = this.wire(conn); setTimeout(() => { if (!L.id) conn.close(); }, 15000); },
   leave() {
-    this.run++; for (const L of this.links) { this.post(L, { t: 'bye' }); L.dead = true; }
+    this.run++; Voice.stop(); for (const L of this.links) { this.post(L, { t: 'bye' }); L.dead = true; }
     const p = this.peer; this.peer = null; this.on = this.host = this.playing = false; this.links = []; this.cast = null; this.quiet = false; clearInterval(this.timer); if (p) setTimeout(() => p.destroy(), 150); // give the goodbye time to leave
   },
   beat() {
@@ -132,7 +132,7 @@ const Net = {
 
   // ---------- the room ----------
   share() { // host: tell everyone who is in the room
-    if (!this.host) return; this.tell({ t: 'room', seats: this.seats, mode: this.mode, playing: this.playing, set: { boat: save.boat, mix: save.mix, level: save.level, chores: save.chores, race: save.race, timed: save.timed, shift: save.shift, lives: save.lives } });
+    if (!this.host) return; Voice.sync(); this.tell({ t: 'room', seats: this.seats, mode: this.mode, playing: this.playing, set: { boat: save.boat, mix: save.mix, level: save.level, chores: save.chores, race: save.race, timed: save.timed, shift: save.shift, lives: save.lives } });
     if (UI.name === 'netlobby') UI.netLobby();
   },
   sendMe() { if (this.on && !this.host) this.tell({ t: 'me', kind: save.slots[0].kind, name: save.nick, ready: this.ready }); },
@@ -161,6 +161,9 @@ const Net = {
     if (this.host) {
       if (!L.id) { if (m.t === 'hello') this.welcome(L, m); return; }
       if (m.t === 'bye') return this.drop(L);
+      if (m.t === 'mic' || m.t === 'rtc') { // voice: ours, or passed on with the sender's real name
+        const v = { t: m.t, from: L.id, on: m.on ? 1 : 0, k: m.k, n: m.n, d: m.d }; if (!m.to || m.to === 'H') Voice.got(v); if (m.to && m.to !== 'H') { const o = this.links.find(l => l.id === m.to); if (o) this.post(o, v); } else if (!m.to && m.t === 'mic') this.tell(v, L); return;
+      }
       if (m.t === 'me') { const s = this.seats.find(s => s.owner === L.id); L.kind = num(m.kind, 0, KINDS.length - 1) | 0; L.name = cleanName(m.name); if (s) Object.assign(s, { kind: L.kind, name: L.name, ready: !!m.ready }); return this.share(); }
       if (m.t === 'pause') { if (this.live) this.pause(m, L); return; }
       if (!this.live || !this.allowed(L, m)) return;
@@ -170,8 +173,9 @@ const Net = {
       case 'hi': return L.welcome && L.welcome(m);
       case 'no': if (L.welcome && !this.on) return L.refuse(m.why); this.leave(); return UI.online(tr(this.WHY[m.why] || this.WHY.reach));
       case 'bye': this.leave(); return UI.online(tr('The host closed the game.'));
+      case 'mic': case 'rtc': return Voice.got(m);
       case 'pings': for (const k in m.p || {}) this.pings[k] = num(m.p[k], 0, 2000); return;
-      case 'room': this.seats = this.cleanSeats(m.seats); this.mode = m.mode === 'scramble' ? 'scramble' : 'turns'; this.playing = !!m.playing; this.set = m.set || {}; if (!this.playing && this.cast) this.cast = null; if (!this.cast && UI.name !== 'netset') UI.netLobby(); return;
+      case 'room': this.seats = this.cleanSeats(m.seats); this.mode = m.mode === 'scramble' ? 'scramble' : 'turns'; this.playing = !!m.playing; this.set = m.set || {}; Voice.sync(); if (!this.playing && this.cast) this.cast = null; if (!this.cast && UI.name !== 'netset') UI.netLobby(); return;
       case 'start': return this.started(m);
       case 'cast': if (this.live) { this.cast = this.cleanSeats(m.cast); this.recast(); } return;
       case 'pause': return this.live && this.pause(m, L);
@@ -204,7 +208,7 @@ const Net = {
       case 'trig': { const g = G.gadgets[m.g]; if (!g || g.state === 'warn' || g.state === 'active') return; g.state = 'idle'; g.trigger(m.o === -1 ? -1 : num(m.o, 0, 3), !!m.f, num(m.x, 0, WORLD_W)); const gr = G.gremlins.find(r => r.slot === m.o); if (gr) { gr.sel = g.i; gr.cd = .5; } return; }
       case 'sel': { const gr = G.gremlins.find(r => r.slot === m.s); if (gr && G.gadgets[m.g]) gr.sel = m.g; return; }
       case 'hit': if (c && G.state === 'play') { const x = num(m.x, -100, 3000); G.hit(c, x, num(m.o, -1, 3), !!m.u, true); const near = G.shots.filter(s => s.deck === c.deck && Math.abs(s.x - c.x) < 150).sort((a, b) => Math.abs(a.x - c.x) - Math.abs(b.x - c.x))[0]; if (near && m.b) near.life = 0; } return;
-      case 'step': if (c && G.state === 'play') { const ch = CHORES[m.id]; if (m.b || ch) { c.work = 0; c.workAt = null; G.finishStep(c, m.b ? { type: 'bell' } : { type: 'chore', id: m.id, step: Math.min(num(m.n, 0, 9) | 0, ch.steps.length - 1), last: num(m.n, 0, 9) >= ch.steps.length - 1 }, true); } } return;
+      case 'step': if (c && G.state === 'play') { const ch = G.list.includes(m.id) && CHORES[m.id]; if (m.b || ch) { c.work = 0; c.workAt = null; G.finishStep(c, m.b ? { type: 'bell' } : { type: 'chore', id: m.id, step: Math.min(num(m.n, 0, 9) | 0, ch.steps.length - 1), last: num(m.n, 0, 9) >= ch.steps.length - 1 }, true); } } return;
       case 'over': if (G.mode === 'turns' && G.state === 'play' && m.n === G.tn && ['done', 'chore', 'hearts', 'time'].includes(m.why)) { G.sailor.used = num(m.used, 0, 1e5); G.endTurn(m.why, true); } return;
     }
   },

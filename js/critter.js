@@ -2,7 +2,9 @@
 const KINDS = [
   { id: 'otter', name: 'Tansy', who: 'Otter' }, { id: 'puffin', name: 'Gulliver', who: 'Puffin' }, { id: 'axolotl', name: 'Noodle', who: 'Axolotl' },
   { id: 'crab', name: 'Crust', who: 'Hermit crab' }, { id: 'puffer', name: 'Dot', who: 'Pufferfish' }, { id: 'turtle', name: 'Old Moss', who: 'Turtle' },
-];
+  { id: 'goldfish', name: 'Marigold', who: 'Goldfish' }, { id: 'jellyfish', name: 'Wobble', who: 'Jellyfish' }, { id: 'starfish', name: 'Pip', who: 'Starfish' }, { id: 'octopus', name: 'Inky', who: 'Octopus' },
+  { id: 'seahorse', name: 'Fern', who: 'Seahorse' }, { id: 'shark', name: 'Biscuit', who: 'Shark' }, { id: 'narwhal', name: 'Lance', who: 'Narwhal' }, { id: 'walrus', name: 'Admiral', who: 'Walrus' },
+]; // new ones go on the end: saved games and friends refer to them by number
 
 // Movement tuning. Jump speed and gravity come from the height and time we want: v = 2h/t, g = 2h/t^2.
 const MOVE = (() => {

@@ -26,7 +26,7 @@ const DEFAULT_KEYS = [
   { l: 'Numpad4', r: 'Numpad6', a: 'Numpad5', j: 'Numpad8' },
 ];
 const save = {
-  sfx: 0.8, music: 0.45, shake: true, keys: structuredClone(DEFAULT_KEYS), best: {},
+  sfx: 0.8, music: 0.45, voices: 1, shake: true, keys: structuredClone(DEFAULT_KEYS), best: {},
   slots: [{ kind: 0, input: 'keys' }, { kind: 1, input: 'bot' }, { kind: 2, input: 'off' }, { kind: 3, input: 'off' }],
   boat: 0, chores: 3, race: 6, timed: true, shift: 20, lives: 3, level: 2, lang: 'en', skill: 1, botSail: true, mix: false, nick: '',
 };

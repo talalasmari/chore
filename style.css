@@ -57,7 +57,7 @@ kbd{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 
 .seg{display:inline-flex;border:4px solid var(--ink);border-radius:10px;overflow:hidden;background:var(--cream);color:var(--ink)}
 .seg button{min-height:40px;padding:0 13px;font-weight:700}.seg button+button{border-inline-start:3px solid var(--ink)}
 .seg button[aria-pressed=true]{background:var(--brass)}.set.more{margin-top:14px}.set.more .seg{justify-self:start}.multi button[aria-pressed=true]::after{content:" ✓"}.btn.auto[aria-pressed=true]{background:var(--brass)}.seg button:disabled{opacity:.4;cursor:default}
-.boat .seg{align-items:stretch}.boat .seg div{width:270px;padding:2px 12px;border-inline:3px solid var(--ink);display:grid;align-content:center;text-align:center}.boat .seg button+button,.boat .seg div+button{border:0}.boat b{font:400 16px/1.15 Bungee,Lalezar,sans-serif}.boat small{font-size:14px;line-height:1.15}.boat .seg button{min-width:44px;font-size:24px}[lang=ar] .boat b{font-size:19px}
+.boat .seg{align-items:stretch}.boat .seg div{width:300px;padding:2px 12px;border-inline:3px solid var(--ink);display:grid;align-content:center;text-align:center}.boat .seg button+button,.boat .seg div+button{border:0}.boat b{font:400 16px/1.15 Bungee,Lalezar,sans-serif}.boat small{font-size:14px;line-height:1.15}.boat .seg button{min-width:44px;font-size:24px}[lang=ar] .boat b{font-size:19px}
 .card h3{margin:16px 0 8px;font:400 18px/1.1 Bungee,Lalezar,sans-serif}.note{margin:10px 0 0}
 .opts .go{margin-inline-start:auto;min-height:56px;font-size:23px;padding-inline:1.5em}
 
@@ -119,6 +119,17 @@ table{border-collapse:collapse;margin-top:10px}td{padding:3px 0;padding-inline-e
 #touch button{pointer-events:auto;touch-action:none;width:clamp(62px,17cqmin,84px);height:clamp(62px,17cqmin,84px);border-radius:50%;background:rgba(255,243,214,.72);border:4px solid var(--ink);font:400 15px/1 Bungee,Lalezar,sans-serif}
 #touch button.on{background:var(--brass);transform:scale(.94)}
 .touching .crew{bottom:auto;top:62px;justify-content:start;flex-wrap:wrap;left:auto;right:auto;inset-inline:10px 46cqw}.touching .tag canvas{display:none}.touching .tag{padding-inline-start:10px}
+/* critter picker */
+.face{display:block;width:100%;border-radius:50%}.face:hover canvas{border-color:var(--brass)}
+.zoo{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:10px}
+.zoo button{border:4px solid var(--ink);border-radius:14px;background:#fff;padding:5px 4px 7px;font-size:14px;line-height:1.2}.zoo button:hover{background:#ffeebb}.zoo button[aria-pressed=true]{background:var(--brass)}
+.zoo canvas{display:block;width:72px;height:72px;margin:0 auto 3px;border-radius:50%;background:#bfe6e6}.zoo b{display:block;font:400 14px/1.15 Bungee,Lalezar,sans-serif}[lang=ar] .zoo b{font-size:17px}
+.who{padding-block:2px}.who canvas{width:44px;height:44px}
+/* microphone */
+.micb{padding:0;width:46px;min-width:46px;color:#7b8194}.micb svg{width:27px;height:27px;display:block}.micb[aria-pressed=true]{background:#4fe0b5;color:var(--ink)}.micb[aria-pressed=true] .cut,.mb .cut{display:none}.micb.sq{width:44px;min-width:44px}.micb.talk{box-shadow:0 5px 0 var(--ink),0 0 0 5px #fff}
+.micb.corner{position:absolute;top:14px;inset-inline-end:16px}.head .micb{margin-inline-start:auto}.head p+.micb{margin-inline-start:0}.card>.lang{padding-inline-end:58px}
+.mb{display:inline-block;width:17px;height:17px;margin-inline-start:4px;vertical-align:-3px;border-radius:50%;background:#4fe0b5}.mb svg{display:block;width:100%;height:100%;padding:1.5px}.mb.talk{box-shadow:0 0 0 3px var(--ink)}
+#hud:not([hidden])~#toast{bottom:104px}.touching #hud:not([hidden])~#toast{bottom:120px}
 @container (max-width:760px){
   .berths{grid-template-columns:repeat(2,minmax(0,1fr))}.berth canvas{max-width:92px}.head p{display:none}
   .opts .go{margin-inline-start:0;width:100%}.tag span span{display:none}.crew{gap:6px}.tag{padding-inline-end:8px}.tag canvas{width:34px;height:34px}
@@ -138,3 +149,8 @@ table{border-collapse:collapse;margin-top:10px}td{padding:3px 0;padding-inline-e
 @container (max-height:560px){[lang=ar] .plate h1{font-size:36px}[lang=ar] .opts .go{font-size:21px}}
 [lang=ar] #banner b{line-height:1.35}[lang=ar] #banner{padding-block:8px 16px}[lang=ar] .tag{line-height:1.35}[lang=ar] .set .seg button{white-space:nowrap}
 @container (max-width:480px){.boat,.boat .seg{width:100%}.boat .seg div{width:auto;flex:1}}
+@container (max-height:560px){.panel .opts{gap:6px 16px;margin-top:6px}.opt>span{margin-bottom:2px}.panel .seg button{min-height:32px}.card{padding:14px 20px}.card h2{margin-bottom:6px}.card>p{margin-bottom:6px}.card .acts{margin-top:12px}.trial table{margin-top:4px}.trial td{padding:0;padding-inline-end:22px}.zoo canvas{width:56px;height:56px}.zoo{gap:7px}.panel .head{padding-inline-end:0}.head .micb{min-height:40px;width:42px;min-width:42px}.panel:has(.opts .go) .head .micb{margin-inline-start:8px}}
+@container (max-height:560px){.invite~.berths canvas{max-width:62px}.invite~.berths .btn{min-height:34px;margin-top:6px}.invite~.berths .port .btn{margin:0}.invite~.opts .boat small{display:none}.invite~.opts .boat .seg div{width:168px}.invite~.opts{gap:6px 13px}.invite~.opts .seg button{padding-inline:10px}.invite .btn{min-height:34px}.invite{padding-block:2px;margin-bottom:6px}}
+@container (max-width:480px){.touching #hud .top .micb{position:absolute;top:54px;inset-inline-start:0}.touching #hud:has(.micb) .crew{inset-inline:64px 46cqw}}
+.card:has(.corner)>h2{min-height:54px;padding-inline-end:58px;margin-bottom:8px}
+@container (max-width:480px){.touching #hud:has(.micb) .top{gap:7px}.touching #hud:has(.micb) .hearts{gap:2px}.touching #hud:has(.micb) .hearts svg{width:20px}.touching #hud:has(.micb) .clock{padding-inline:8px;min-width:3.6em}.touching #hud .top .ping{position:absolute;top:47px;inset-inline-start:37px;z-index:1}}
