@@ -28,9 +28,10 @@ const DEFAULT_KEYS = [
 const save = {
   sfx: 0.8, music: 0.45, shake: true, keys: structuredClone(DEFAULT_KEYS), best: {},
   slots: [{ kind: 0, input: 'keys' }, { kind: 1, input: 'bot' }, { kind: 2, input: 'off' }, { kind: 3, input: 'off' }],
-  boat: 0, chores: 3, race: 6, timed: true, shift: 20, lives: 3, level: 2, lang: 'en', skill: 1, botSail: true, nick: '',
+  boat: 0, chores: 3, race: 6, timed: true, shift: 20, lives: 3, level: 2, lang: 'en', skill: 1, botSail: true, mix: false, nick: '',
 };
 try { Object.assign(save, JSON.parse(localStorage.getItem('chore-overboard') || '{}')); } catch (e) { /* storage blocked */ }
+if (![-1, 0, 1, 2, 3, 4].includes(save.boat)) save.boat = 0;
 const persist = () => { try { localStorage.setItem('chore-overboard', JSON.stringify(save)); } catch (e) { /* storage blocked */ } };
 const keyName = c => ({ ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Space: tr('Space') }[c]
   || c.replace(/^Key|^Digit/, '').replace(/^Numpad(.*)/, (_, n) => tr('Num {n}', { n })));
@@ -123,6 +124,9 @@ const Sound = {
       case 'grab': T(620, .07, 'triangle', .25); T(930, .1, 'triangle', .25, 930, now + .07); break;
       case 'done': [523, 659, 784, 1047].forEach((f, i) => T(f, .18, 'triangle', .26, f, now + i * .08)); break;
       case 'bell': T(1240, .7, 'sine', .3, 1230); T(1860, .5, 'sine', .14, 1850); break;
+      case 'slurp': T(180, .22, 'sawtooth', .16, 520); break;
+      case 'creak': T(92, .7, 'sawtooth', .12, 58); T(140, .5, 'triangle', .22, 92, now + .25); break;
+      case 'off': T(300, .3, 'square', .1, 40); N(.12, .12, 2600); break;
       case 'tick': T(980, .04, 'square', .08); break;
       case 'ui': T(520, .05, 'triangle', .16, 640); break;
       case 'shift': T(330, .14, 'square', .1); T(440, .14, 'square', .1, 440, now + .14); T(660, .26, 'square', .1, 660, now + .28); break;

@@ -13,7 +13,7 @@ const TALL = 90, SHORT = 50;
 
 class Critter {
   constructor(slot, kind, x, deck) {
-    Object.assign(this, { slot, kind, x, y: FLOORS[deck], vx: 0, vy: 0, face: 1, turn: 1, w: 42, h: TALL, ground: true, crouch: false, slide: 0, coyote: 0, buf: 0, stun: 0, inv: 0, lift: 0, liftLock: false, drop: null, dropHold: 0, hearts: 3, work: 0, workAt: null, carry: null, done: new Set(), squash: 0, phase: 0, spin: 0, taken: 0, landed: 0, time: 0, jumps: 0, slides: 0, ai: {}, crate: false, ox: 0, oy: 0, inp: null, nick: '' });
+    Object.assign(this, { slot, kind, x, y: FLOORS[deck], vx: 0, vy: 0, face: 1, turn: 1, w: 42, h: TALL, ground: true, crouch: false, slide: 0, coyote: 0, buf: 0, stun: 0, inv: 0, lift: 0, liftLock: false, drop: null, dropHold: 0, hearts: 3, work: 0, workAt: null, carry: null, done: new Set(), squash: 0, phase: 0, spin: 0, taken: 0, landed: 0, time: 0, jumps: 0, slides: 0, ai: {}, crate: false, ox: 0, oy: 0, inp: null, nick: '', leg: 0 });
     this.px = this.x; this.py = this.y; this.pj = this.pa = false;
   }
   get deck() { return deckOf(this.y); }
@@ -48,9 +48,10 @@ class Critter {
     if (!free) this.vx = approach(this.vx, 0, (this.ground ? 1100 : 300) * dt);
     else if (this.slide > 0) this.vx = approach(this.vx, 0, 420 * dt);
     else {
-      const top = working ? 0 : this.crouch ? M.crawl : M.run, want = dir * top;
+      const top = working ? 0 : this.crouch ? M.crawl : M.run, want = dir * top + (working || this.crouch ? 0 : G.push() * (this.ground ? 1 : .5)); // holding action braces against a wave
       let rate = !dir ? (this.ground ? M.brake : M.airBrake) : dir * this.vx < 0 ? (this.ground ? M.turn : M.air * 1.3) : this.ground ? M.accel : M.air;
-      if (dir && Math.abs(this.vx) > top && dir * this.vx > 0) rate = this.ground ? 1500 : 300; // keep slide-jump speed for a moment
+      if (dir && Math.abs(this.vx) > Math.abs(want) && dir * this.vx > 0) rate = this.ground ? 1500 : 300; // keep slide-jump speed for a moment
+      if (this.ground && !(st && inp.a) && G.icy(this)) rate *= ICE_GRIP[G.level] * (dir ? 1.5 : 1); // reaching for a job gives you something to hold
       this.vx = approach(this.vx, want, rate * dt);
     }
 

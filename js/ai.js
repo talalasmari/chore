@@ -26,7 +26,7 @@ const AI = {
     a.goal = goal.key;
     let tx = goal.x, vert = 0;
     if (c.deck !== goal.deck) { const t = this.tube(map, c.x, c.deck, goal.x, goal.deck); if (t) { tx = t.x; vert = Math.sign(goal.deck - c.deck); } }
-    const dx = tx - c.x, glide = c.vx * Math.abs(c.vx) / (2 * MOVE.brake); // where we would coast to
+    const dx = tx - c.x, glide = c.vx * Math.abs(c.vx) / (2 * MOVE.brake * (G.icy(c) ? ICE_GRIP[G.level] : 1)); // where we would coast to
     let dir = Math.abs(dx - glide) < 20 || Math.abs(dx) < 16 ? 0 : Math.sign(dx - glide);
     if (c.lift) { out.j = true; return out; }
     if (c.drop !== null) return out;
@@ -35,17 +35,19 @@ const AI = {
     for (const g of G.gadgets) {
       if (g.deck !== c.deck || g.state !== 'warn' && g.state !== 'active') continue;
       const key = g.i + ':' + g.id;
-      if (!a.seen[g.i] || a.seen[g.i].key !== key) a.seen[g.i] = { key, ok: Math.random() < sk.notice, at: G.time + rand(...sk.react) };
-      const s = a.seen[g.i]; if (!s.ok || G.time < s.at || g.def.dodge === 'roll') continue;
+      if (!a.seen[g.i] || a.seen[g.i].key !== key) a.seen[g.i] = { key, ok: Math.random() < sk.notice * (G.gloom() > .5 ? .75 : 1), at: G.time + rand(...sk.react) };
+      const s = a.seen[g.i]; if (!s.ok || G.time < s.at || g.def.dodge === 'roll' || g.def.dodge === 'lob') continue;
       const [x0, x1] = g.zone(), inside = c.x > x0 - 26 && c.x < x1 + 26;
       if (g.def.dodge === 'duck') {
         if (inside) { duck = true; if (!dir) dir = c.x < (x0 + x1) / 2 ? -1 : 1; }
         else if (dir && (dir > 0 ? x0 > c.x && x0 - c.x < 95 : x1 < c.x && c.x - x1 < 95)) { if (Math.abs(c.vx) > 260) duck = true; else dir = 0; }
-      } else if (inside) dir = dir || (c.x < g.x ? -1 : 1);
+      } else if (inside && g.def.dodge === 'jump' && (g.state === 'active' || g.t > g.def.warn - .1)) { jump = true; if (!dir) dir = c.x < (x0 + x1) / 2 ? -1 : 1; }
+      else if (inside) dir = dir || (c.x < g.x ? -1 : 1);
       else if (dir && (dir > 0 ? x0 > c.x && x0 - c.x < 120 : x1 < c.x && c.x - x1 < 120)) dir = 0;
     }
     for (const s of G.shots) {
       if (s.deck !== c.deck) continue;
+      if (s.kind === 'pie') { if (s.seen === undefined) s.seen = Math.random() < sk.notice; if (s.seen === true && s.y > s.floor - 210 && Math.abs(s.land - c.x) < 58) dir = c.x < s.land ? -1 : 1; continue; }
       const rel = s.vx - c.vx, eta = (c.x - s.x) / rel; if (eta < 0 || eta > .5) continue;
       if (s.seen === undefined) s.seen = {}; if (s.seen[c.slot] === undefined) s.seen[c.slot] = Math.random() < sk.notice;
       if (!s.seen[c.slot]) continue;
@@ -57,7 +59,7 @@ const AI = {
     out.l = dir < 0; out.r = dir > 0;
     if (jump && c.ground) out.j = !c.pj; else if (!c.ground && c.vy < 0 && !c.tube) out.j = true;
     else if (duck) out.a = true;
-    else if (!dir && c.ground && Math.abs(c.vx) < 80 && Math.abs(dx) < 34) { if (vert < 0) out.j = !c.pj; else out.a = true; }
+    else if (!dir && c.ground && (Math.abs(c.vx) < 80 || G.push()) && Math.abs(dx) < 34) { if (vert < 0) out.j = !c.pj; else out.a = true; }
     else if (!c.ground && vert < 0 && Math.abs(dx) < 50) out.j = true;
     return out;
   },
@@ -69,6 +71,7 @@ const AI = {
       if (g.deck !== target.deck || !g.ready) continue;
       let good;
       if (g.def.dodge === 'roll') { const d = Math.abs(target.x - g.x); good = d > 120 && d < 460; }
+      else if (g.def.dodge === 'lob') good = Math.abs(target.x - g.x) < 430 && (target.working || Math.random() < .2);
       else { const [x0, x1] = g.zone(), px = target.x + target.vx * (g.def.warn + .08); good = px > x0 - 24 && px < x1 + 24; }
       if (good && Math.random() < sk.trap * 1.6 / G.L.haunt) {
         gr.sel = g.i; const fake = Math.random() < sk.bluff;

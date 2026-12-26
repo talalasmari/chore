@@ -57,6 +57,7 @@ kbd{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 
 .seg{display:inline-flex;border:4px solid var(--ink);border-radius:10px;overflow:hidden;background:var(--cream);color:var(--ink)}
 .seg button{min-height:40px;padding:0 13px;font-weight:700}.seg button+button{border-inline-start:3px solid var(--ink)}
 .seg button[aria-pressed=true]{background:var(--brass)}.set.more{margin-top:14px}.set.more .seg{justify-self:start}.multi button[aria-pressed=true]::after{content:" ✓"}.btn.auto[aria-pressed=true]{background:var(--brass)}.seg button:disabled{opacity:.4;cursor:default}
+.boat .seg{align-items:stretch}.boat .seg div{width:270px;padding:2px 12px;border-inline:3px solid var(--ink);display:grid;align-content:center;text-align:center}.boat .seg button+button,.boat .seg div+button{border:0}.boat b{font:400 16px/1.15 Bungee,Lalezar,sans-serif}.boat small{font-size:14px;line-height:1.15}.boat .seg button{min-width:44px;font-size:24px}[lang=ar] .boat b{font-size:19px}
 .card h3{margin:16px 0 8px;font:400 18px/1.1 Bungee,Lalezar,sans-serif}.note{margin:10px 0 0}
 .opts .go{margin-inline-start:auto;min-height:56px;font-size:23px;padding-inline:1.5em}
 
@@ -136,3 +137,4 @@ table{border-collapse:collapse;margin-top:10px}td{padding:3px 0;padding-inline-e
 [lang=ar] .head h2,[lang=ar] .card h2{line-height:1.2}[lang=ar] .card h3{font-size:21px}
 @container (max-height:560px){[lang=ar] .plate h1{font-size:36px}[lang=ar] .opts .go{font-size:21px}}
 [lang=ar] #banner b{line-height:1.35}[lang=ar] #banner{padding-block:8px 16px}[lang=ar] .tag{line-height:1.35}[lang=ar] .set .seg button{white-space:nowrap}
+@container (max-width:480px){.boat,.boat .seg{width:100%}.boat .seg div{width:auto;flex:1}}

@@ -24,6 +24,27 @@ const AR = {
   'Polish the periscope': 'تلميع المنظار', 'Grab a clean rag': 'خذ قماشة نظيفة', 'Polish the lens': 'لمّع العدسة', 'Stoke the engine': 'تغذية المحرك', 'Shovel some coal': 'اجرف الفحم', 'Feed the engine': 'ضعه في المحرك',
   'Wind the ship’s clock': 'تعبئة ساعة الغواصة', 'Wind it up': 'أدر المفتاح', 'Plug the leak': 'سدّ التسرّب', 'Find a cork': 'خذ سدادة', 'Plug it': 'سدّ الثقب',
   'Hang up the socks': 'نشر الجوارب', 'Unload the socks': 'أخرج الجوارب', 'Peg them up': 'علّقها على الحبل', 'Feed Gerald': 'إطعام جيرالد', 'Make a sandwich': 'حضّر شطيرة', 'Mind your fingers': 'انتبه لأصابعك',
+  // boats
+  'Previous boat': 'الغواصة السابقة', 'Next boat': 'الغواصة التالية', 'Surprise boat': 'غواصة مفاجئة', 'A different one every game.': 'واحدة مختلفة في كل لعبة.', 'Chore spots': 'أماكن المهام', 'Usual': 'المعتادة', 'Mixed up': 'مخلوطة', 'Chore spots mixed up': 'أماكن المهام مخلوطة', 'Hold on!': 'تماسك!',
+  'Two tall bubble tubes. A good first voyage.': 'أنبوبان طويلان. بداية مناسبة.', 'One way up, two ways down. Plan your route.': 'مصعد واحد ومنزلان. خطّط لطريقك.',
+  'Frozen Pickle': 'المخلل المتجمد', 'Icy floors. You can’t stop where you’d like.': 'أرض جليدية يصعب التوقف عليها.', 'Dim Sardine': 'السردينة المعتمة', 'The lights keep failing. Watch for glowing traps.': 'الأضواء تنطفئ. انتبه للفخاخ المتوهجة.', 'Dizzy Whelk': 'الحلزون الدائخ', 'A funfair in a storm. Hold on when it rolls!': 'مدينة ألعاب في عاصفة. تماسك عندما تميل!',
+  // chores with three stops
+  'Plot a course': 'رسم المسار', 'Spot the lighthouse': 'ابحث عن المنارة', 'Mark the chart': 'حدّدها على الخريطة', 'Turn the wheel': 'أدر الدفة', 'Wash the uniforms': 'غسل الزي', 'Grab the uniforms': 'خذ الزي', 'Wash them': 'اغسله',
+  'Send a parcel': 'إرسال طرد', 'Find a box': 'خذ صندوقًا', 'Pack some buns': 'ضع فيه الكعك', 'Post it': 'أرسله', 'Grease the works': 'تزييت الآلات', 'Fill the oil can': 'املأ المزيتة', 'Oil the clock': 'زيّت الساعة', 'Oil the engine': 'زيّت المحرك',
+  // the Frozen Pickle
+  'Cheer up the snowman': 'تزيين رجل الثلج', 'Borrow a scarf': 'خذ وشاحًا', 'Pick a carrot': 'خذ جزرة', 'Dress him up': 'زيّنه', 'Catch supper': 'صيد العشاء', 'Hook a fish': 'اصطد سمكة', 'Fry it': 'اقلِها', 'Serve the captain': 'قدّمها للقبطان',
+  'Dry the boots': 'تجفيف الأحذية', 'Collect the wet boots': 'خذ الأحذية المبللة', 'Toast them': 'جفّفها', 'Put them away': 'أعدها إلى الخزانة', 'Call home': 'الاتصال بالبيت', 'Find a fuse': 'خذ فيوزًا', 'Fix the dish': 'أصلح الصحن',
+  'Heat the sauna': 'تسخين الساونا', 'Feed the stove': 'ضعه في الموقد', 'Ice the drinks': 'تبريد المشروبات', 'Chip some ice': 'اكسر الثلج', 'Fill the glasses': 'املأ الأكواب', 'Wax the sled': 'تلميع الزلاجة', 'Find the wax': 'خذ الشمع', 'Shine the runners': 'لمّع الزلاجة',
+  'Thaw the pump': 'إذابة جليد المضخة', 'Fill a hot bottle': 'املأ قارورة ساخنة', 'Warm the pump': 'سخّن المضخة',
+  // the Dim Sardine
+  'Mix a glow potion': 'خلط الجرعة المضيئة', 'Pick a mushroom': 'اقطف فطرًا', 'Stir it in': 'اخلطه', 'Pour it in': 'اسكبها في المحرك', 'Find the lost map': 'البحث عن الخريطة', 'Find the old book': 'خذ الكتاب القديم', 'Open the vault': 'افتح الخزنة', 'Copy the map': 'انسخ الخريطة',
+  'Answer the sonar': 'الرد على السونار', 'Write down the ping': 'سجّل الإشارة', 'Decode it': 'فك الشيفرة', 'Ping back': 'أرسل الرد', 'Mend the fuse box': 'إصلاح صندوق الكهرباء', 'Swap the fuse': 'بدّل الفيوز', 'Feed the glow-worms': 'إطعام الديدان المضيئة', 'Drop it in': 'ضعه في المرطبان',
+  'Light the lantern': 'إضاءة الفانوس', 'Borrow a glow-worm': 'خذ دودة مضيئة', 'Hang it up': 'علّقها', 'Return the library book': 'إعادة الكتاب', 'Grab the book': 'خذ الكتاب', 'Shelve it': 'ضعه على الرف', 'Hide a midnight snack': 'إخفاء وجبة الليل', 'Lock it away': 'خبّئها في الخزنة',
+  // the Dizzy Whelk
+  'Mend the wooden horse': 'إصلاح الحصان الخشبي', 'Find a spring': 'خذ نابضًا', 'Fit the spring': 'ركّب النابض', 'Start the music': 'شغّل الموسيقى', 'Put on a show': 'تقديم العرض', 'Grab the costume': 'خذ زي العرض', 'Try it on': 'جرّبه أمام المرآة', 'Take a bow': 'حيِّ الجمهور',
+  'Restock the prizes': 'تجهيز الجوائز', 'Find the teddy': 'خذ الدبدوب', 'Wash the teddy': 'اغسل الدبدوب', 'Put it on the shelf': 'ضعه على الرف', 'Serve the popcorn': 'تقديم الفشار', 'Fill a bag': 'املأ كيسًا', 'Serve the queue': 'قدّمه للزبائن',
+  'Decorate the stage': 'تزيين المسرح', 'Fill a balloon': 'انفخ بالونًا', 'Tie it on': 'اربطه', 'Clean the funny mirror': 'تنظيف المرآة المضحكة', 'Wipe it down': 'امسحها', 'Tune the organ': 'ضبط الأرغن', 'Find the tuning fork': 'خذ الشوكة الرنانة', 'Tune it': 'اضبطه',
+  'Change the light bulbs': 'تبديل المصابيح', 'Find a bulb': 'خذ مصباحًا', 'Swap the bulb': 'بدّل المصباح',
   // time trial
   'Five chores, same every time. The gadgets run on a steady rhythm you can learn. Every bump adds {n} seconds.': 'خمس مهام ثابتة، وفخاخ تعمل بإيقاع منتظم يمكنك حفظه. كل صدمة تضيف ثانيتين.',
   'Critter': 'الشخصية', 'Your best': 'أفضل وقت لك', 'Not set yet': 'لا يوجد بعد', 'Gold': 'ذهبية', 'Silver': 'فضية', 'Bronze': 'برونزية', 'under {t}': 'أقل من {t}', 'Start the clock': 'ابدأ',

@@ -68,6 +68,7 @@ function item(k) {
     case 'cork': pg([-8, -12, 8, -12, 11, 11, -11, 11], '#d9a05f', 3.5); el(-2, 0, 2, 2, '#a56d34', 0); el(4, 5, 2, 2, '#a56d34', 0); break;
     case 'socks': for (const s of [-7, 5]) path(`M${s - 5} -14 h10 v14 l8 6 q2 7 -6 6 l-12 -6z`, s < 0 ? '#ff6b4a' : '#4fe0b5', 3); break;
     case 'snack': pg([-15, 8, 0, -13, 15, 8], '#ffe0a3', 3.5); ln([-12, 3, 12, 3], '#5fae4e', 4); break;
+    default: if (ITEMS[k]) ITEMS[k]();
   }
 }
 
@@ -84,6 +85,7 @@ function room(x0, x1, y0, y1, theme) {
   if (pat === 'tile') for (let y = y0 + 10, r = 0; y < y1; y += 34, r++) for (let x = x0 - (r % 2) * 34; x < x1; x += 68) X.fillRect(x, y, 64, 30);
   if (pat === 'panel') for (let x = x0 + 12; x < x1; x += 128) { rr(x, y0 + 16, 112, 150, 10, b, 0); for (const [i, j] of [[10, 10], [102, 10], [10, 140], [102, 140]]) { X.beginPath(); X.arc(x + i, y0 + 16 + j, 3, 0, TAU); X.fillStyle = a; X.fill(); X.fillStyle = b; } }
   if (pat === 'plank') for (let y = y0; y < y1; y += 40) { X.fillRect(x0, y, x1 - x0, 5); for (let x = x0 + (y / 40 % 2) * 90; x < x1; x += 180) X.fillRect(x, y, 5, 40); }
+  if (PATTERNS[pat]) PATTERNS[pat](x0, x1, y0, y1, b, a);
   // wainscot and a soft shadow under the deck above
   X.fillStyle = b; X.fillRect(x0, y1 - 74, x1 - x0, 74); X.fillStyle = 'rgba(27,36,64,.10)'; X.fillRect(x0, y1 - 74, x1 - x0, 74); X.fillStyle = 'rgba(255,248,230,.65)'; X.fillRect(x0, y1 - 80, x1 - x0, 7);
   const g = X.createLinearGradient(0, y0, 0, y0 + 80); g.addColorStop(0, 'rgba(27,36,64,.30)'); g.addColorStop(1, 'rgba(27,36,64,0)'); X.fillStyle = g; X.fillRect(x0, y0, x1 - x0, 80); X.restore();
@@ -116,6 +118,7 @@ function crate(hw, h) { rr(-hw, -h, hw * 2, h, 4, '#c98a4b', 4); rr(-hw + 9, -h 
 const LAYER = { x: -300, y: -330, w: 3200, h: 1660 };
 function hullPath(p) { X.beginPath(); X.roundRect(20 + p, -30 + p, 2560 - p * 2, 1090 - p * 2, 400 - p); }
 function drawBoat(B) {
+  const [plate, strip, seam] = B.floor || ['#8a5230', '#c98a4b', '#6b3d22'];
   X.lineJoin = X.lineCap = 'round';
   const tx = B.tower;
   // propeller, rudder, tower
@@ -138,7 +141,8 @@ function drawBoat(B) {
     X.fillStyle = 'rgba(27,36,64,.16)'; X.fillRect(0, y1 - 9, 2700, 9);
   });
   // floor plates
-  FLOORS.forEach((f, i) => { rr(-20, f, 2660, i < 2 ? 40 : 130, 0, '#8a5230', 4); X.fillStyle = '#c98a4b'; X.fillRect(0, f + 2, 2640, 12); X.fillStyle = '#6b3d22'; for (let x = 0; x < 2640; x += 92) X.fillRect(x, f + 14, 3, 24); });
+  FLOORS.forEach((f, i) => { rr(-20, f, 2660, i < 2 ? 40 : 130, 0, plate, 4); X.fillStyle = strip; X.fillRect(0, f + 2, 2640, 12); X.fillStyle = seam; for (let x = 0; x < 2640; x += 92) X.fillRect(x, f + 14, 3, 24); });
+  for (const [a, b, d] of B.ice || []) icePatch(a, b, FLOORS[d]);
   // tubes
   for (const t of B.tubes) {
     const y0 = CEILS[t.top] - (t.top ? 0 : 40), y1 = FLOORS[t.bot], w = TUBE_W;
@@ -153,10 +157,12 @@ function drawBoat(B) {
   for (const [x, d, hw, h] of B.crates) at(x, FLOORS[d], () => crate(hw, h));
   X.restore();
   hullPath(38); paint(null, 6);
+  if (B.style) TRIM[B.style](B);
 }
 
 // ---------- gadgets, moving parts ----------
 function drawGadget(g, t) {
+  if (GADGET_ART[g.type]) { X.lineJoin = X.lineCap = 'round'; return GADGET_ART[g.type](g, t, g.state === 'warn', g.state === 'active', g.state === 'warn' ? Math.sin(t * 75) * 4 : 0); }
   const warn = g.state === 'warn', act = g.state === 'active', sh = warn ? Math.sin(t * 75) * 4 : 0, f = g.floor, x = g.x;
   X.lineJoin = X.lineCap = 'round';
   switch (g.type) {
@@ -185,9 +191,10 @@ function barrel(rot) { X.save(); X.rotate(rot); el(0, 0, 32, 32, '#a9683a', 4); 
 
 // Moving bits on some stations
 function liveStations(B, t) {
-  const S = B.stations; let [x, d] = S.tank, f = FLOORS[d]; const gx = x + Math.sin(t * .7) * 30, gy = f - 104 + Math.sin(t * 1.9) * 8, s = Math.cos(t * .7) > 0 ? 1 : -1;
-  at(gx, gy, () => { pg([-28, 0, -48, -16, -46, 14], '#6c5aa8', 4); el(0, 0, 32, 26, '#8570c4', 4); path('M4 6 q16 12 28 -4 q2 18 -12 22 q-14 0 -16 -18z', '#ffb1c4', 3.5); for (let i = 0; i < 3; i++) pg([10 + i * 7, 9 - i * 1, 13 + i * 7, 15 - i, 16 + i * 6, 8 - i * 2], '#fff', 2); path('M4 -24 q10 -26 28 -18', null, 4); el(33, -40, 7, 7, '#fff27a', 3); }, 1 * s); eye(gx + 9 * s, gy - 8, 7, t % 4 < .12);
+  const S = B.stations; let x, d, f; for (const k in LIVE) if (S[k]) LIVE[k](S[k][0], FLOORS[S[k][1]], t);
+  if (S.tank) { [x, d] = S.tank; f = FLOORS[d]; const gx = x + Math.sin(t * .7) * 30, gy = f - 104 + Math.sin(t * 1.9) * 8, s = Math.cos(t * .7) > 0 ? 1 : -1;
+  at(gx, gy, () => { pg([-28, 0, -48, -16, -46, 14], '#6c5aa8', 4); el(0, 0, 32, 26, '#8570c4', 4); path('M4 6 q16 12 28 -4 q2 18 -12 22 q-14 0 -16 -18z', '#ffb1c4', 3.5); for (let i = 0; i < 3; i++) pg([10 + i * 7, 9 - i * 1, 13 + i * 7, 15 - i, 16 + i * 6, 8 - i * 2], '#fff', 2); path('M4 -24 q10 -26 28 -18', null, 4); el(33, -40, 7, 7, '#fff27a', 3); }, 1 * s); eye(gx + 9 * s, gy - 8, 7, t % 4 < .12); }
   [x, d] = S.clock; f = FLOORS[d]; ln([x, f - 166, x + Math.cos(t * .6) * 17, f - 166 + Math.sin(t * .6) * 17], INK, 4); ln([x, f - 166, x + Math.cos(t * .05) * 11, f - 166 + Math.sin(t * .05) * 11], '#e8593c', 4); at(x, f - 88, () => { ln([0, 0, 0, 44], '#ffc53d', 4); el(0, 48, 9, 9, '#ffc53d', 3); }, 1, Math.sin(t * 3) * .22);
   [x, d] = S.engine; f = FLOORS[d]; for (let i = 0; i < 4; i++) { const h = 24 + Math.sin(t * 13 + i * 2) * 10; path(`M${x - 30 + i * 15} ${f - 26} q-4 -${h * .6} 7 -${h} q12 ${h * .5} 8 ${h}z`, i % 2 ? '#ffc53d' : '#ff7a45', 0); }
-  [x, d] = S.leak; f = FLOORS[d]; for (let i = 0; i < 4; i++) { const q = (t * 1.6 + i / 4) % 1; el(x + 4 + q * 9, f - 128 + q * q * 120, 4, 7, '#7fe3e8', 2.5); }
+  if (S.leak) { [x, d] = S.leak; f = FLOORS[d]; for (let i = 0; i < 4; i++) { const q = (t * 1.6 + i / 4) % 1; el(x + 4 + q * 9, f - 128 + q * q * 120, 4, 7, '#7fe3e8', 2.5); } }
 }

@@ -7,7 +7,7 @@
 //   * the host runs turns, computer players, the boat's own traps and the final scores
 // To use your own matchmaking server, set window.CHORE_NET before the scripts load. See README.md.
 const NET = Object.assign({
-  prefix: 'chore-overboard-1-', version: 1, lost: 6000, away: 60000,
+  prefix: 'chore-overboard-1-', version: 2, lost: 6000, away: 60000,
   peer: { config: { iceServers: [
     { urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
     { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
@@ -132,7 +132,7 @@ const Net = {
 
   // ---------- the room ----------
   share() { // host: tell everyone who is in the room
-    if (!this.host) return; this.tell({ t: 'room', seats: this.seats, mode: this.mode, playing: this.playing, set: { boat: save.boat, level: save.level, chores: save.chores, race: save.race, timed: save.timed, shift: save.shift, lives: save.lives } });
+    if (!this.host) return; this.tell({ t: 'room', seats: this.seats, mode: this.mode, playing: this.playing, set: { boat: save.boat, mix: save.mix, level: save.level, chores: save.chores, race: save.race, timed: save.timed, shift: save.shift, lives: save.lives } });
     if (UI.name === 'netlobby') UI.netLobby();
   },
   sendMe() { if (this.on && !this.host) this.tell({ t: 'me', kind: save.slots[0].kind, name: save.nick, ready: this.ready }); },
@@ -175,7 +175,7 @@ const Net = {
       case 'start': return this.started(m);
       case 'cast': if (this.live) { this.cast = this.cleanSeats(m.cast); this.recast(); } return;
       case 'pause': return this.live && this.pause(m, L);
-      case 'turn': if (this.live && G.mode === 'turns') { if (G.paused) UI.resume(true); G.startTurn({ turn: num(m.turn, 0, G.order.length - 1) | 0, round: num(m.round, 1, 999), timed: !!m.timed, hearts: num(m.hearts, 1, 3), clock: num(m.clock, 0, 99), n: num(m.n, 0, 1e9) }); } return;
+      case 'turn': if (this.live && G.mode === 'turns') { if (G.paused) UI.resume(true); G.startTurn({ turn: num(m.turn, 0, G.order.length - 1) | 0, round: num(m.round, 1, 999), timed: !!m.timed, hearts: num(m.hearts, 1, 3), clock: num(m.clock, 0, 99), time: num(m.time, 0, 1e6) + this.lag((this.seats.findIndex(s => s.owner === 'H'))), n: num(m.n, 0, 1e9) }); } return;
       case 'finish': if (this.live) { for (const c of G.crew) { const s = (m.st || {})[c.slot]; if (s) { c.time = num(s.time, 0, 1e5); c.used = num(s.used, 0, 1e5); c.landed = num(s.landed, 0, 1e4); c.taken = num(s.taken, 0, 1e4); c.done = new Set((s.done || []).filter(id => CHORES[id])); } } G.paused = false; G.finish((m.rank || []).map(s => G.crew.find(c => c.slot === s)).filter(Boolean)); } return;
     }
     if (this.live) this.game(m);
@@ -192,7 +192,7 @@ const Net = {
   started(m) {
     this.cast = this.cleanSeats(m.cast); this.playing = true;
     if (!this.cast.some(s => s.owner === this.me)) { this.cast = null; return UI.netLobby(); }
-    UI.play(m.mode === 'scramble' ? 'scramble' : 'turns', num(m.boat, 0, BOATS.length - 1) | 0, { level: num(m.level, 0, LEVELS.length - 1) | 0, list: (m.list || []).filter(id => CHORES[id]), order: (m.order || []).filter(s => this.cast[s] && this.cast[s].owner), n: num(m.n, 0, 1e9), snap: m.snap });
+    UI.play(m.mode === 'scramble' ? 'scramble' : 'turns', num(m.boat, 0, BOATS.length - 1) | 0, { mix: num(m.mix, 0, 2e9) | 0, level: num(m.level, 0, LEVELS.length - 1) | 0, list: (m.list || []).filter(id => BOATS[num(m.boat, 0, BOATS.length - 1) | 0].chores.includes(id)), order: (m.order || []).filter(s => this.cast[s] && this.cast[s].owner), n: num(m.n, 0, 1e9), snap: m.snap });
   },
 
   // ---------- events inside a game ----------
@@ -201,10 +201,10 @@ const Net = {
     if (m.k !== G.tn) return; // about a shift that is already over
     const c = G.crew.find(q => q.slot === m.s);
     switch (m.t) {
-      case 'trig': { const g = G.gadgets[m.g]; if (!g || g.state === 'warn' || g.state === 'active') return; g.state = 'idle'; g.trigger(m.o === -1 ? -1 : num(m.o, 0, 3), !!m.f, g.x + (m.d < 0 ? -1 : 1)); const gr = G.gremlins.find(r => r.slot === m.o); if (gr) { gr.sel = g.i; gr.cd = .5; } return; }
+      case 'trig': { const g = G.gadgets[m.g]; if (!g || g.state === 'warn' || g.state === 'active') return; g.state = 'idle'; g.trigger(m.o === -1 ? -1 : num(m.o, 0, 3), !!m.f, num(m.x, 0, WORLD_W)); const gr = G.gremlins.find(r => r.slot === m.o); if (gr) { gr.sel = g.i; gr.cd = .5; } return; }
       case 'sel': { const gr = G.gremlins.find(r => r.slot === m.s); if (gr && G.gadgets[m.g]) gr.sel = m.g; return; }
       case 'hit': if (c && G.state === 'play') { const x = num(m.x, -100, 3000); G.hit(c, x, num(m.o, -1, 3), !!m.u, true); const near = G.shots.filter(s => s.deck === c.deck && Math.abs(s.x - c.x) < 150).sort((a, b) => Math.abs(a.x - c.x) - Math.abs(b.x - c.x))[0]; if (near && m.b) near.life = 0; } return;
-      case 'step': if (c && G.state === 'play') { const ch = CHORES[m.id]; if (m.b || ch) { c.work = 0; c.workAt = null; G.finishStep(c, m.b ? { type: 'bell' } : { type: 'chore', id: m.id, last: num(m.n, 0, 9) >= ch.steps.length - 1 }, true); } } return;
+      case 'step': if (c && G.state === 'play') { const ch = CHORES[m.id]; if (m.b || ch) { c.work = 0; c.workAt = null; G.finishStep(c, m.b ? { type: 'bell' } : { type: 'chore', id: m.id, step: Math.min(num(m.n, 0, 9) | 0, ch.steps.length - 1), last: num(m.n, 0, 9) >= ch.steps.length - 1 }, true); } } return;
       case 'over': if (G.mode === 'turns' && G.state === 'play' && m.n === G.tn && ['done', 'chore', 'hearts', 'time'].includes(m.why)) { G.sailor.used = num(m.used, 0, 1e5); G.endTurn(m.why, true); } return;
     }
   },

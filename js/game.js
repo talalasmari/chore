@@ -1,14 +1,14 @@
 'use strict';
 const HIT_BONUS = 3, TRIAL_PENALTY = 2;
-const TRIAL_LIST = [['cocoa', 'leak', 'teeth', 'clock', 'stoke'], ['kelp', 'scope', 'snack', 'clock', 'leak']];
+const TRIAL_LIST = [['cocoa', 'leak', 'teeth', 'clock', 'stoke'], ['kelp', 'scope', 'snack', 'clock', 'leak'], ['drinks', 'supper', 'heat', 'wax', 'clock'], ['lantern', 'potion', 'library', 'fuses', 'leak'], ['popcorn', 'balloon', 'ride', 'mirror', 'stoke']];
 const MEDALS = [['Gold', 50], ['Silver', 65], ['Bronze', 90]];
 
 const G = {
   mode: 'demo', state: 'play', running: false, paused: false, time: 0, clock: 0, boat: BOATS[0], skill: 1,
   level: 1, get L() { return LEVELS[this.level]; }, crew: [], gremlins: [], gadgets: [], shots: [], fx: [], floaters: [], list: [], turn: 0, order: [], shakeAmt: 0, freeze: 0, bellCd: 0,
 
-  setup(boatIdx) {
-    this.boatIdx = boatIdx; this.boat = BOATS[boatIdx]; this.gadgets = [...this.boat.gadgets, ...this.boat.extra.slice(0, this.L.extra).flat()].map((g, i) => new Gadget(g, i, this.L));
+  setup(boatIdx, mix = 0) {
+    this.boatIdx = boatIdx; this.mix = mix; this.boat = mix ? mixUp(BOATS[boatIdx], mix) : BOATS[boatIdx]; this.wasDark = this.wasWave = false; this.gadgets = [...this.boat.gadgets, ...this.boat.extra.slice(0, this.L.extra).flat()].map((g, i) => new Gadget(g, i, this.L));
     this.shots = []; this.fx = []; this.floaters = []; this.time = 0; this.clock = 0; this.freeze = 0; this.bellCd = 0; this.auto = 1.5; this.paused = false; this.result = null;
     Render.buildBoat(this.boat);
   },
@@ -18,14 +18,16 @@ const G = {
 
   // ---------- starting modes ----------
   startDemo() {
-    Net.cast = null; this.mode = 'demo'; this.running = false; this.level = 1; this.setup(save.boat); this.skill = 1; this.state = 'play';
+    Net.cast = null; this.mode = 'demo'; this.running = false; this.level = 1; this.setup(Math.max(0, save.boat)); this.skill = 1; this.state = 'play';
     this.crew = [0, 1, 2, 3].map(i => this.spawn(i, [0, 2, 1, 5][i], i * 60 - 90)); this.gremlins = [];
-    this.crew.forEach(c => { c.bot = true; c.list = shuffle(Object.keys(CHORES)); }); this.list = Object.keys(CHORES);
+    this.crew.forEach(c => { c.bot = true; c.list = shuffle(this.boat.chores); }); this.list = this.boat.chores;
     Sound.song = 'menu';
   },
   begin(mode, boat, from) { // from: the host's set-up, when joining their game
     if (Net.on && !from) Net.cast = Net.seats.map(s => ({ ...s, owner: s.input === 'bot' ? 'H' : s.owner })); else if (!Net.on) Net.cast = null;
-    this.mode = mode; this.running = true; this.level = from ? from.level : mode === 'practice' ? 1 : save.level; this.setup(boat); this.skill = save.skill; this.gremlins = []; this.crew = []; Sound.song = 'play'; Input.clear();
+    this.mode = mode; this.running = true; this.level = from ? from.level : mode === 'practice' ? 1 : save.level;
+    if (boat < 0) { boat = pick(BOATS.map((_, i) => i).filter(i => i !== this.lastBoat)); this.lastBoat = boat; } // surprise: a different boat each game
+    this.setup(boat, from ? from.mix : save.mix && (mode === 'turns' || mode === 'scramble') ? 1 + Math.floor(rand(1e9)) : 0); this.skill = save.skill; this.gremlins = []; this.crew = []; Sound.song = 'play'; Input.clear();
     const act = this.active(); this.round = 1; this.tn = from ? from.n : (this.tn || 0) + 1;
     if (mode === 'trial') {
       this.list = TRIAL_LIST[boat]; this.crew = [this.spawn(0, save.slots[0].kind)]; this.penalty = 0; this.setState('ready');
@@ -46,15 +48,17 @@ const G = {
     Render.snapCamera(); UI.buildHud();
   },
   // What a guest needs to start the same game, and to come back into one that is under way.
-  opening() { return { t: 'start', mode: this.mode, boat: this.boatIdx, level: this.level, list: this.list, order: this.order, n: this.tn, cast: Net.cast }; },
-  snapshot() { return { state: this.state, turn: this.turn, round: this.round, clock: this.clock, timed: !!this.timed, hearts: this.maxHearts || 3, crew: this.crew.map(c => ({ s: c.slot, x: c.x, y: c.y, h: c.hearts, carry: c.carry, done: [...c.done], used: c.used || 0, bonus: c.bonus || 0, landed: c.landed, taken: c.taken })) }; },
+  opening() { return { t: 'start', mode: this.mode, boat: this.boatIdx, mix: this.mix, level: this.level, list: this.list, order: this.order, n: this.tn, cast: Net.cast }; },
+  snapshot() { return { state: this.state, turn: this.turn, round: this.round, clock: this.clock, time: this.time, timed: !!this.timed, hearts: this.maxHearts || 3, crew: this.crew.map(c => ({ s: c.slot, x: c.x, y: c.y, h: c.hearts, carry: c.carry, leg: c.leg, done: [...c.done], used: c.used || 0, bonus: c.bonus || 0, landed: c.landed, taken: c.taken })) }; },
   restore(m) {
     if (this.mode === 'turns') this.startTurn({ turn: num(m.turn, 0, this.order.length - 1) | 0, round: num(m.round, 1, 999), timed: !!m.timed, hearts: num(m.hearts, 1, 3), clock: num(m.clock, 0, 1e5), n: this.tn });
-    for (const q of m.crew || []) { const c = this.crew.find(c => c.slot === q.s); if (c) Object.assign(c, { x: num(q.x, 0, WORLD_W), y: num(q.y, 0, 1300), hearts: num(q.h, 0, 3), carry: CHORES[q.carry] ? q.carry : null, done: new Set((q.done || []).filter(id => CHORES[id])), used: num(q.used, 0, 1e5), bonus: num(q.bonus, 0, 99), landed: num(q.landed, 0, 1e4), taken: num(q.taken, 0, 1e4) }); if (c) { c.px = c.x; c.py = c.y; c.inv = 1.2; c.ground = FLOORS.includes(c.y); } }
-    this.clock = num(m.clock, 0, 1e5); this.setState(m.state === 'over' ? 'over' : 'play');
+    for (const q of m.crew || []) { const c = this.crew.find(c => c.slot === q.s); if (c) Object.assign(c, { x: num(q.x, 0, WORLD_W), y: num(q.y, 0, 1300), hearts: num(q.h, 0, 3), carry: CHORES[q.carry] ? q.carry : null, leg: num(q.leg, 0, 2) | 0, done: new Set((q.done || []).filter(id => CHORES[id])), used: num(q.used, 0, 1e5), bonus: num(q.bonus, 0, 99), landed: num(q.landed, 0, 1e4), taken: num(q.taken, 0, 1e4) }); if (c) { c.px = c.x; c.py = c.y; c.inv = 1.2; c.ground = FLOORS.includes(c.y); } }
+    this.time = num(m.time, 0, 1e6); this.clock = num(m.clock, 0, 1e5); this.setState(m.state === 'over' ? 'over' : 'play');
   },
   pickChores() {
-    const clear = shuffle(Object.keys(CHORES)); return clear.slice(0, this.mode === 'scramble' ? save.race : save.chores);
+    // Longer chores turn up more often as the difficulty rises.
+    const n = this.mode === 'scramble' ? save.race : save.chores, all = shuffle(this.boat.chores), long = all.filter(id => CHORES[id].steps.length > 2), short = all.filter(id => CHORES[id].steps.length < 3);
+    const want = Math.min(long.length, Math.max(n - short.length, Math.round(n * [0, .2, .34, .5, .67][this.level]))); return shuffle([...long.slice(0, want), ...short.slice(0, n - want)]);
   },
   setState(s) { this.state = s; this.stateT = 0; },
   get sailor() { return this.crew.find(c => c.slot === this.order[this.turn]); },
@@ -62,13 +66,13 @@ const G = {
   watched() { return Net.live && this.mode === 'scramble' ? this.crew.filter(c => Net.mine(c.slot)) : this.live(); }, // who this screen follows
 
   startTurn(m) { // a fetched item stays with the sailor between shifts, so a failed shift is not a total loss. m: the host's word, online
-    if (m) { this.turn = m.turn; this.round = m.round; } this.tn = m ? m.n : this.tn + 1; this.late = 0;
+    if (m) { this.turn = m.turn; this.round = m.round; if (m.time) this.time = m.time; } this.tn = m ? m.n : this.tn + 1; this.late = 0;
     const c = this.sailor, [x, d] = this.boat.spawn;
     Object.assign(c, { x, px: x, y: FLOORS[d], py: FLOORS[d], vx: 0, vy: 0, ground: true, stun: 0, inv: 1.2, hearts: m ? m.hearts : save.lives, ox: 0, oy: 0, heard: performance.now(), inp: null, work: 0, face: 1, slide: 0, lift: 0, drop: null, crouch: false, spin: 0, ai: {} });
     this.shots = []; this.gadgets.forEach(g => { g.state = 'idle'; g.t = 0; g.drop = 0; });
     // shift rules are read here, so a change made while paused starts with the next shift
     this.timed = m ? m.timed : save.timed; this.maxHearts = m ? m.hearts : save.lives; this.clock = m ? m.clock : this.timed ? save.shift + Math.min(12, c.bonus) : 0; c.bonus = 0;
-    if (!m) Net.say({ t: 'turn', turn: this.turn, round: this.round, timed: this.timed, hearts: this.maxHearts, clock: this.clock, n: this.tn });
+    if (!m) Net.say({ t: 'turn', turn: this.turn, round: this.round, timed: this.timed, hearts: this.maxHearts, clock: this.clock, time: this.time, n: this.tn });
     this.gremlins = this.crew.filter(o => o !== c).map(o => ({ slot: o.slot, crew: o, sel: -1, cd: 0, rep: 0, ai: {}, prev: {} }));
     this.setState('intro'); Sound.play('shift'); Render.snapCamera(); UI.banner(Net.live && Net.mine(c.slot) ? tr('Your shift!') : tr('{who} is up', { who: nameOf(c) }), c.bot || Net.live && !Net.mine(c.slot) ? tr('Gremlins: pick a gadget with left and right, Act fires, Jump bluffs') : tr('Finish one chore. Everyone else haunts the gadgets.'), c.slot); UI.buildHud();
   },
@@ -96,7 +100,7 @@ const G = {
   },
 
   bestKey: (boat, level) => 'boat' + boat + (level === 1 ? '' : 'L' + level), // Breezy is the original tuning, so it keeps the old records
-  medals(level) { return MEDALS.map(([n, t]) => [n, Math.round(t * LEVELS[level].medal)]); },
+  medals(level, boat) { return MEDALS.map(([n, t]) => [n, Math.round(t * LEVELS[level].medal * (BOATS[boat].par || 1))]); },
 
   // ---------- chores ----------
   listFor(c) { return c.list || this.list; },
@@ -105,7 +109,7 @@ const G = {
     for (const id of this.listFor(c)) {
       if (c.done.has(id)) continue; const ch = CHORES[id];
       if (c.carry && c.carry !== id) continue;
-      const i = c.carry === id ? 1 : 0, [s, label] = ch.steps[i], [x, deck] = this.boat.stations[s];
+      const i = c.carry === id ? clamp(c.leg, 1, ch.steps.length - 1) : 0, [s, label] = ch.steps[i], [x, deck] = this.boat.stations[s];
       out.push({ key: id + i, id, step: i, last: i === ch.steps.length - 1, x, deck, label, time: ch.steps.length === 1 ? 1.8 * Math.min(1.15, this.L.work) : WORK_TIME * this.L.work, type: 'chore' });
     }
     return out;
@@ -120,8 +124,8 @@ const G = {
   finishStep(c, st, told) {
     if (!told) Net.say({ t: 'step', s: c.slot, id: st.id, n: st.step, b: st.type === 'bell' ? 1 : 0 });
     if (st.type === 'bell') return this.ringBell(c, told);
-    if (!st.last) { c.carry = st.id; Sound.play('grab'); this.float(c.x, c.y - 120, tr(CHORES[st.id].steps[1][1]), c.slot); return; }
-    c.carry = null; c.done.add(st.id); Sound.play('done');
+    if (!st.last) { c.carry = st.id; c.leg = st.step + 1; Sound.play('grab'); this.float(c.x, c.y - 120, tr(CHORES[st.id].steps[c.leg][1]), c.slot); return; }
+    c.carry = null; c.leg = 0; c.done.add(st.id); Sound.play('done');
     for (let i = 0; i < 18; i++) this.fx.push({ kind: 'star', x: c.x, y: c.y - 70, vx: rand(-240, 240), vy: rand(-420, -80), t: 0, life: rand(.5, 1), r: rand(5, 10), col: PCOL[c.slot].main });
     this.float(c.x, c.y - 130, tr('Chore done!'), c.slot);
     if (this.mode === 'demo') { if (c.done.size >= c.list.length) c.done.clear(); return; }
@@ -146,7 +150,7 @@ const G = {
   // so the trap springs at the same moment on both screens.
   trig(g, owner, fake, target) {
     if (!g.trigger(owner, fake, target.x)) return false;
-    if (Net.live) { if (!Net.owns(target.slot)) g.t = -Net.lag(target.slot); Net.say({ t: 'trig', g: g.i, o: owner, f: fake ? 1 : 0, d: g.dir }); }
+    if (Net.live) { if (!Net.owns(target.slot)) g.t = -Net.lag(target.slot); Net.say({ t: 'trig', g: g.i, o: owner, f: fake ? 1 : 0, x: Math.round(target.x) }); }
     return true;
   },
   fire(gr, fake, target) {
@@ -164,10 +168,24 @@ const G = {
     const b = BOUNDS[c.deck], px = clamp(c.x + c.vx * secs, b[0], b[1]), g = c.goalX;
     return g !== null && (g - c.x) * (g - px) <= 0 ? g : px;
   },
+  // ---------- the boat's own trouble ----------
+  icy(c) { const L = this.boat.ice; return !!L && !c.crate && L.some(([a, b, d]) => d === c.deck && c.x > a && c.x < b); },
+  // Waves: a warning, then the boat leans and everything slides one way. Worked out from the time alone, so every screen agrees.
+  wave() {
+    if (!this.boat.waves || this.mode === 'demo') return null; const P = WAVE.every[this.level], n = Math.floor(this.time / P), left = P - this.time % P, dir = (n * 7 + 3) % 5 < 2 ? 1 : -1;
+    if (left < WAVE.roll) return { dir, roll: Math.sin(Math.PI * (1 - left / WAVE.roll)) ** .6 }; return left < WAVE.roll + WAVE.warn ? { dir, roll: 0 } : null;
+  },
+  push() { if (this.state !== 'play') return 0; const w = this.wave(); return w ? w.dir * w.roll * WAVE.push[this.level] : 0; },
+  // How dark it is, 0 to 1. The lights flicker before they fail.
+  gloom() {
+    if (!this.boat.dark || this.mode === 'demo') return 0; const P = DARK.every, off = P * DARK.share[this.level], q = this.time % P - (P - off);
+    return q < -1 ? 0 : q < 0 ? (Math.sin(q * 34) > .3 ? .6 : 0) : Math.min(1, q * 4, (off - q) * 4);
+  },
   // How well placed a gadget is to catch the sailor if it went off now. Lower is better; hit = it should connect.
   lineUp(g, target) {
     let score, hit;
     if (g.def.dodge === 'roll') { const d = Math.abs(target.x - g.x); hit = d > 130 && d < 380; score = hit ? 70 + Math.abs(d - 220) * .3 : 200 + d; }
+    else if (g.def.dodge === 'lob') { const d = Math.abs(target.x - g.x); hit = d < 430; score = hit ? 45 + (target.working ? 0 : 40) + d * .05 : 200 + d; }
     else { const px = this.foresee(target, g.def.warn + .1), [x0, x1] = g.zone(), mid = (x0 + x1) / 2, half = (x1 - x0) / 2; score = Math.max(0, Math.abs(px - mid) - half * .5); hit = Math.abs(px - mid) < half + 4; }
     return { score: score + (g.ready ? 0 : 1000), hit: hit && g.ready };
   },
@@ -199,7 +217,7 @@ const G = {
     if (!told) { if (c.inv > 0 || c.stun > 0) return; Net.say({ t: 'hit', s: c.slot, x: Math.round(x), o: owner, u: up ? 1 : 0, b: ball ? 1 : 0 }); }
     const turns = this.mode === 'turns', dir = Math.sign(c.x - x) || -c.face;
     c.stun = turns ? .55 : .85; c.inv = c.stun + 1.1; c.vx = dir * 360; c.vy = up ? -780 : -480; c.ground = false; c.lift = 0; c.slide = 0; c.work = 0; c.spin = 0; c.taken++;
-    if (!turns && c.carry) { c.carry = null; this.float(c.x, c.y - 120, tr('Dropped it!'), c.slot); }
+    if (!turns && c.carry) { if (--c.leg <= 0) { c.carry = null; c.leg = 0; } this.float(c.x, c.y - 120, tr('Dropped it!'), c.slot); }
     Sound.play('hit'); this.shake(12); this.freeze = .06;
     for (let i = 0; i < 12; i++) this.fx.push({ kind: 'star', x: c.x, y: c.y - 45, vx: rand(-320, 320), vy: rand(-360, 80), t: 0, life: rand(.3, .6), r: rand(4, 9), col: i % 2 ? '#fff3d6' : '#ff6b4a' });
     const o = this.crew.find(q => q.slot === owner); if (o && o !== c) { o.landed++; if (turns && this.timed) { o.bonus += HIT_BONUS; this.float(x, c.y - 160, tr('+{n}s', { n: HIT_BONUS }), owner); } }
@@ -224,6 +242,7 @@ const G = {
       } else this.clock += dt;
     }
     this.bellCd = Math.max(0, this.bellCd - dt);
+    const wv = this.wave(), dk = this.gloom() > .5; if (!!wv !== this.wasWave) { this.wasWave = !!wv; if (wv) Sound.play('creak'); } if (dk !== this.wasDark) { this.wasDark = dk; if (go) Sound.play(dk ? 'off' : 'grab'); }
     for (const c of this.live()) {
       if (!Net.owns(c.slot)) { c.step(this.state === 'play' ? Net.ghost(c) : still, dt, this); Net.settle(c, dt); continue; }
       if (c.ox || c.oy) Net.settle(c, dt);
@@ -244,8 +263,9 @@ const G = {
     for (const s of this.shots) {
       s.px = s.x; s.py = s.y; s.life -= dt; s.x += s.vx * dt; s.rot += s.vx * dt / s.r;
       if (s.kind === 'barrel') { s.vy += 1900 * dt; s.y += s.vy * dt; if (s.y > s.floor - s.r) { s.y = s.floor - s.r; s.vy = -690; Sound.play('land'); this.puff(s.x, s.floor, 4, '#fff3d6'); } }
+      if (s.kind === 'pie') { s.vy += s.g * dt; s.y += s.vy * dt; if (s.y > s.floor - s.r) s.life = 0; }
       const b = BOUNDS[s.deck]; if (s.x < b[0] - 20 || s.x > b[1] + 20) s.life = 0;
-      if (s.life <= 0) { this.puff(s.x, s.y, 9, s.kind === 'pearl' ? '#fff' : '#c98a4b'); Sound.play('pop'); }
+      if (s.life <= 0) { this.puff(s.x, s.y, 9, s.kind === 'pearl' ? '#fff' : s.kind === 'pie' ? '#ffe08a' : '#c98a4b'); Sound.play('pop'); }
     }
     this.shots = this.shots.filter(s => s.life > 0);
     if (go) for (const c of this.live()) {
@@ -274,7 +294,7 @@ const Lessons = {
     { text: 'Going down? Stand on the tube hatch and hold {a}.', start: (s, c) => { s.n = c.deck; }, ok: (s, c) => c.ground && c.deck > s.n, tube: true },
     { text: 'Now a chore. Follow the arrow, then stand still and hold {a} at each stop.', start: (s, c) => { c.done.clear(); c.carry = null; }, ok: (s, c) => c.done.size > 0, chore: true },
     { text: 'Your turn to be a <b>gremlin</b>. {l} {r} picks a gadget, {a} sets it off, {j} bluffs. Catch the sailor twice.', start: (s, c, G) => {
-      const v = G.spawn(1, 5); v.bot = true; v.list = shuffle(Object.keys(CHORES)); G.crew = [v]; G.skill = 0; G.pupil = c; c.landed = 0; G.gremlins = [{ slot: 0, crew: c, sel: -1, cd: 0, rep: 0, ai: {}, prev: { a: true, j: true } }];
+      const v = G.spawn(1, 5); v.bot = true; v.list = shuffle(G.boat.chores); G.crew = [v]; G.skill = 0; G.pupil = c; c.landed = 0; G.gremlins = [{ slot: 0, crew: c, sel: -1, cd: 0, rep: 0, ai: {}, prev: { a: true, j: true } }];
     }, ok: (s, c, G, dt) => { const v = G.crew[0]; if (v.done.size > 8) v.done.clear(); G.stepGremlin(G.gremlins[0], Input.read(0), v, dt); return v.taken >= 2; }, wait: 1 },
   ],
   enter(G) { const L = this.list[G.lesson]; this.s = {}; this.cool = 0; L.start(this.s, G.pupil && G.lesson ? G.pupil : (G.pupil = G.crew[0]), G); UI.dirty = true; },

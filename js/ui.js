@@ -26,9 +26,16 @@ const UI = {
   },
   seg(label, key, opts, off) { return `<div class="opt"><span>${label && tr(label)}</span><div class="seg">${opts.map(([v, t]) => `<button data-k="${key}" data-v="${v}" aria-pressed="${save[key] == v}"${off ? ' disabled' : ''}>${typeof t === 'string' ? tr(t) : t}</button>`).join('')}</div></div>`; },
   levelSeg() { return this.seg('Difficulty', 'level', LEVELS.map((_, i) => [i, i + 1])).replace('</span>', `: <b>${tr(LEVELS[save.level].name)}</b></span>`); },
+  // One boat at a time, with what makes it different. -1 is a surprise boat each game.
+  boatPick(any = true) {
+    const b = BOATS[save.boat]; return `<div class="opt boat"><span>${tr('Boat')}</span><div class="seg"><button data-boat="-1" aria-label="${tr('Previous boat')}">‹</button><div aria-live="polite"><b>${b ? boatName(b) : tr('Surprise boat')}</b><small>${tr(b ? b.note : 'A different one every game.')}</small></div><button data-boat="1" aria-label="${tr('Next boat')}">›</button></div></div>${any ? this.seg('Chore spots', 'mix', [[false, 'Usual'], [true, 'Mixed up']]) : ''}`;
+  },
   autoButton: i => `<button class="btn small auto" data-au="${i}" aria-pressed="${!!save.slots[i].auto}">${tr('Auto-switch')}: ${tr(save.slots[i].auto ? 'On' : 'Off')}</button>`,
   bindAuto(again) { this.on('[data-au]', b => { const s = save.slots[+b.dataset.au]; s.auto = !s.auto; persist(); again(`[data-au="${b.dataset.au}"]`); }); },
-  bindSeg(again) { this.on('[data-k]', b => { const v = b.dataset.v; save[b.dataset.k] = v === 'true' ? true : v === 'false' ? false : +v; persist(); if (b.dataset.k === 'boat' && !G.running) { G.startDemo(); Render.snapCamera(); } again(`[data-k="${b.dataset.k}"][data-v="${v}"]`); }); },
+  bindSeg(again) {
+    this.on('[data-boat]', b => { const all = [...BOATS.keys(), ...(this.name === 'trial' ? [] : [-1])]; save.boat = all[(all.indexOf(save.boat) + +b.dataset.boat + all.length) % all.length]; persist(); if (!G.running) { G.startDemo(); Render.snapCamera(); } again(`[data-boat="${b.dataset.boat}"]`); });
+    this.on('[data-k]', b => { const v = b.dataset.v; save[b.dataset.k] = v === 'true' ? true : v === 'false' ? false : +v; persist(); again(`[data-k="${b.dataset.k}"][data-v="${v}"]`); });
+  },
   refocus(sel) { const f = sel && document.querySelector('#screen ' + sel); if (f) f.focus({ preventScroll: true }); },
 
   // ---------- crew list ----------
@@ -49,17 +56,18 @@ const UI = {
         <b>${nameOf(s)}</b>${tr(KINDS[s.kind].who)}
         <button class="btn small" data-i="${i}" aria-label="${tr('Berth {n} is played by {who}. Change', { n: i + 1, who: this.inputLabel(i) })}">${this.inputLabel(i)}</button>
         <div class="keys">${i === 0 && this.touch && s.input === 'keys' ? `<span>${tr('Use the buttons<br>on the screen')}</span>` : s.input === 'keys' ? this.keyOrder().map(([q, t]) => `<span><kbd>${keyName(k[q])}</kbd>${tr(t)}</span>`).join('') : s.input.startsWith('pad') ? `<span>${tr('Stick to move,<br>A to jump, B to act')}</span>` : s.input === 'bot' ? `<span>${tr('Plays by itself')}</span>` : `<span>${tr('Press Empty to<br>add someone')}</span>`}</div>${mode === 'turns' && !['bot', 'off'].includes(s.input) ? this.autoButton(i) : ''}</div>`; }).join('')}</div>
-      <div class="opts">${this.levelSeg()}${this.seg('Boat', 'boat', BOATS.map((b, i) => [i, b.name.replace('The ', '')]))}${mode === 'turns' ? this.seg('Chores to finish', 'chores', [[3, '3'], [5, '5'], [7, '7']]) : this.seg('Chores to finish', 'race', [[4, '4'], [6, '6'], [9, '9']])}${save.slots.some(s => s.input === 'bot') ? this.seg('Computers are', 'skill', SKILL.map((s, i) => [i, s.name])) : ''}${mode === 'turns' && save.slots.some(s => s.input === 'bot') ? this.seg('Computers do chores', 'botSail', [[true, 'Yes'], [false, 'Only haunt']]) : ''}
+      <div class="opts">${this.levelSeg()}${this.boatPick()}${mode === 'turns' ? this.seg('Chores to finish', 'chores', [[3, '3'], [5, '5'], [7, '7']]) : this.seg('Chores to finish', 'race', [[4, '4'], [6, '6'], [9, '9']])}${save.slots.some(s => s.input === 'bot') ? this.seg('Computers are', 'skill', SKILL.map((s, i) => [i, s.name])) : ''}${mode === 'turns' && save.slots.some(s => s.input === 'bot') ? this.seg('Computers do chores', 'botSail', [[true, 'Yes'], [false, 'Only haunt']]) : ''}
       <button class="btn go" id="start" ${lone ? 'disabled' : ''}>${tr(lone ? 'Add a rival' : 'Dive!')}</button></div></div>`);
     this.on('#back', () => this.title()); this.on('#start', () => this.play(mode, save.boat));
     this.on('[data-c]', b => { const s = save.slots[+b.dataset.c]; s.kind = (s.kind + +b.dataset.d + KINDS.length) % KINDS.length; persist(); this.lobby(mode, `[data-c="${b.dataset.c}"][data-d="${b.dataset.d}"]`); });
     this.on('[data-i]', b => { this.cycleInput(+b.dataset.i); this.lobby(mode, `[data-i="${b.dataset.i}"]`); }); this.bindSeg(f => this.lobby(mode, f)); this.bindAuto(f => this.lobby(mode, f)); this.refocus(focus);
   },
   trial(focus) {
+    if (save.boat < 0) { save.boat = 0; persist(); }
     const best = save.best[G.bestKey(save.boat, save.level)], s = save.slots[0];
     this.show('trial', `<div class="wash"></div><div class="card"><h2>${tr('Time trial')}</h2><p>${tr('Five chores, same every time. The gadgets run on a steady rhythm you can learn. Every bump adds {n} seconds.', { n: TRIAL_PENALTY })}</p>
-      <div class="opts" style="color:inherit">${this.levelSeg()}${this.seg('Boat', 'boat', BOATS.map((b, i) => [i, b.name.replace('The ', '')]))}${this.seg('Critter', 'x', KINDS.map((k, i) => [i, k.name])).replace(/data-k="x"/g, 'data-kind').replace(/aria-pressed="\w+"/g, m => m).replace('class="seg"', 'class="seg" style="flex-wrap:wrap"')}</div>
-      <table><tr><td>${tr('Your best')}</td><td>${best ? fmt(best) : tr('Not set yet')}</td></tr>${G.medals(save.level).map(([n, t]) => `<tr><td>${tr(n)}</td><td>${tr('under {t}', { t: fmt(t) })}</td></tr>`).join('')}</table>
+      <div class="opts" style="color:inherit">${this.levelSeg()}${this.boatPick(false)}${this.seg('Critter', 'x', KINDS.map((k, i) => [i, k.name])).replace(/data-k="x"/g, 'data-kind').replace(/aria-pressed="\w+"/g, m => m).replace('class="seg"', 'class="seg" style="flex-wrap:wrap"')}</div>
+      <table><tr><td>${tr('Your best')}</td><td>${best ? fmt(best) : tr('Not set yet')}</td></tr>${G.medals(save.level, save.boat).map(([n, t]) => `<tr><td>${tr(n)}</td><td>${tr('under {t}', { t: fmt(t) })}</td></tr>`).join('')}</table>
       <div class="acts"><button class="btn go" id="start">${tr('Start the clock')}</button><button class="btn" id="back">${tr('Back')}</button></div></div>`);
     const kinds = document.querySelectorAll('#screen [data-kind]'); kinds.forEach((b, i) => b.setAttribute('aria-pressed', i === s.kind));
     this.on('[data-kind]', b => { s.kind = +b.dataset.v; persist(); kinds.forEach((q, i) => q.setAttribute('aria-pressed', i === s.kind)); });
@@ -86,7 +94,7 @@ const UI = {
   },
 
   // ---------- online: finding each other ----------
-  toast(text) { let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); $('#stage').append(t); } t.textContent = text; t.className = 'on'; clearTimeout(this.tt); this.tt = setTimeout(() => t.className = '', 3200); },
+  toast(text, ms = 3200) { let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); $('#stage').append(t); } t.textContent = text; t.className = 'on'; clearTimeout(this.tt); this.tt = setTimeout(() => t.className = '', ms); },
   online(msg = '') {
     if (G.mode !== 'demo') { G.startDemo(); Render.snapCamera(); }
     const code = this.typed ?? Net.joinCode();
@@ -129,11 +137,11 @@ const UI = {
         : host && (free || bot || couch) ? `<button class="btn small" data-i="${i}">${tr(free ? 'Open' : bot ? 'Computer' : 'Keyboard')}</button><div class="keys">${couch ? this.keyOrder().map(([q, t]) => `<span><kbd>${keyName(keys[q])}</kbd>${tr(t)}</span>`).join('') : `<span>${tr(free ? 'A friend can join here,<br>or press Open to change' : 'Plays by itself')}</span>`}</div>${couch && mode === 'turns' ? this.autoButton(i) : ''}`
         : free ? '' : `<div class="keys"><span class="state ${s.ready || bot ? 'ok' : ''}">${tr(bot ? 'Computer' : s.ready ? 'Ready' : 'Getting ready')}</span></div>${host && s.input === 'net' ? `<button class="btn small" data-kick="${i}">${tr('Remove')}</button>` : ''}`}</div>`;
     };
-    const facts = () => [tr(mode === 'turns' ? 'Take turns' : 'Scramble'), `${tr('Difficulty')}: ${tr(LEVELS[num(set.level, 0, 4) | 0].name)}`, boatName(BOATS[num(set.boat, 0, BOATS.length - 1) | 0]), tr('Chores: {n}', { n: num(mode === 'turns' ? set.chores : set.race, 0, 9) }), ...(mode === 'turns' ? [set.timed ? tr('{n}s shifts', { n: num(set.shift, 0, 99) }) : tr('No timer'), tr(set.lives === 1 ? 'One hit and out' : 'Three tries')] : [])];
+    const facts = () => [tr(mode === 'turns' ? 'Take turns' : 'Scramble'), `${tr('Difficulty')}: ${tr(LEVELS[num(set.level, 0, 4) | 0].name)}`, set.boat < 0 ? tr('Surprise boat') : boatName(BOATS[num(set.boat, 0, BOATS.length - 1) | 0]), ...(set.mix ? [tr('Chore spots mixed up')] : []), tr('Chores: {n}', { n: num(mode === 'turns' ? set.chores : set.race, 0, 9) }), ...(mode === 'turns' ? [set.timed ? tr('{n}s shifts', { n: num(set.shift, 0, 99) }) : tr('No timer'), tr(set.lives === 1 ? 'One hit and out' : 'Three tries')] : [])];
     this.show('netlobby', `<div class="wash"></div><div class="panel"><div class="head"><button class="btn small" id="back">${tr('Leave')}</button><h2>${tr(host ? 'Your game' : 'You’re aboard')}</h2>${host ? '' : `<p>${tr(Net.playing ? 'A game is under way. You’re in the next one.' : 'The host starts the game.')}</p>`}</div>
       ${host ? `<div class="invite"><div>${tr('Game code')}<b dir="ltr">${Net.code}</b></div><button class="btn go" id="copy">${tr('Copy link')}</button>${navigator.share ? `<button class="btn" id="send">${tr('Send link')}</button>` : ''}<p>${tr(location.protocol === 'file:' ? 'Put the game on a website first, so the link opens for your friends.' : 'Send your friend the link, or the code to type under Play online.')}</p></div>` : ''}
       <div class="berths">${seats.map(berth).join('')}</div>
-      <div class="opts">${host ? `<div class="opt"><span>${tr('Game')}</span><div class="seg">${[['turns', 'Take turns'], ['scramble', 'Scramble']].map(([v, t]) => `<button data-mode="${v}" aria-pressed="${mode === v}">${tr(t)}</button>`).join('')}</div></div>${this.levelSeg()}${this.seg('Boat', 'boat', BOATS.map((b, i) => [i, b.name.replace('The ', '')]))}${mode === 'turns' ? this.seg('Chores to finish', 'chores', [[3, '3'], [5, '5'], [7, '7']]) : this.seg('Chores to finish', 'race', [[4, '4'], [6, '6'], [9, '9']])}<button class="btn go" id="start" ${filled < 2 ? 'disabled' : ''}>${tr(filled < 2 ? 'Waiting for a friend' : 'Dive!')}</button>`
+      <div class="opts">${host ? `<div class="opt"><span>${tr('Game')}</span><div class="seg">${[['turns', 'Take turns'], ['scramble', 'Scramble']].map(([v, t]) => `<button data-mode="${v}" aria-pressed="${mode === v}">${tr(t)}</button>`).join('')}</div></div>${this.levelSeg()}${this.boatPick()}${mode === 'turns' ? this.seg('Chores to finish', 'chores', [[3, '3'], [5, '5'], [7, '7']]) : this.seg('Chores to finish', 'race', [[4, '4'], [6, '6'], [9, '9']])}<button class="btn go" id="start" ${filled < 2 ? 'disabled' : ''}>${tr(filled < 2 ? 'Waiting for a friend' : 'Dive!')}</button>`
       : `<ul class="facts">${facts().map(f => `<li>${f}</li>`).join('')}</ul><button class="btn ${Net.ready ? '' : 'go'}" id="ready" aria-pressed="${!!Net.ready}">${tr(Net.ready ? 'Ready ✓' : 'I’m ready')}</button>`}</div></div>`);
     this.on('#back', () => this.netQuit()); this.on('#start', () => this.play(mode, save.boat));
     this.on('#ready', () => { Net.ready = !Net.ready; again('#ready'); });
@@ -162,7 +170,7 @@ const UI = {
   },
 
   // ---------- playing ----------
-  play(mode, boat, from) { Sound.start(); this.last = [mode, boat]; G.begin(mode, boat, from); this.show('', ''); document.activeElement && document.activeElement.blur(); $('#stage').classList.toggle('touching', this.touch); if (mode === 'scramble') this.banner(tr('Scramble!'), tr('First to finish {n} chores wins', { n: G.list.length }), 0, 1700); if (mode === 'trial') this.banner(tr('Get set'), tr('Five chores against the clock'), 0, 1700); },
+  play(mode, boat, from) { Sound.start(); this.last = [mode, boat]; G.begin(mode, boat, from); this.show('', ''); if (mode !== 'practice') this.toast(`${boatName(G.boat)}. ${tr(G.boat.note)}`, 4200); document.activeElement && document.activeElement.blur(); $('#stage').classList.toggle('touching', this.touch); if (mode === 'scramble') this.banner(tr('Scramble!'), tr('First to finish {n} chores wins', { n: G.list.length }), 0, 1700); if (mode === 'trial') this.banner(tr('Get set'), tr('Five chores against the clock'), 0, 1700); },
   pause(by) { // by: the friend who paused, online
     if (!G.running || G.paused) return; G.paused = true; if (Net.live && !by) Net.tell({ t: 'pause', on: 1, by: save.nick });
     if (Net.live) return this.netPause(by);
@@ -197,7 +205,7 @@ const UI = {
   results() {
     if (Net.live) return this.netResults(); const again = () => this.play(...this.last); let body, title;
     if (G.mode === 'practice') { title = tr('You’re ready to dive'); body = `<p>${tr('That’s everything: run, slide, ride the tubes, do chores, and make a nuisance of yourself.')}</p>`; }
-    else if (G.mode === 'trial') { const { t, record, old } = G.result, m = G.medals(G.level).find(m => t < m[1]); title = tr(m ? `${m[0]} medal!` : 'All done'); body = `<div class="big">${fmt(t)}</div><p>${record ? (old ? tr('That’s your best at this difficulty, beating {t}.', { t: fmt(old) }) : tr('That’s your best at this difficulty.')) : tr('Your best is still {t}.', { t: fmt(old) })} ${G.penalty ? tr('Bumps cost you {n} seconds.', { n: G.penalty }) : tr('Not a single bump!')}</p>`; }
+    else if (G.mode === 'trial') { const { t, record, old } = G.result, m = G.medals(G.level, G.boatIdx).find(m => t < m[1]); title = tr(m ? `${m[0]} medal!` : 'All done'); body = `<div class="big">${fmt(t)}</div><p>${record ? (old ? tr('That’s your best at this difficulty, beating {t}.', { t: fmt(old) }) : tr('That’s your best at this difficulty.')) : tr('Your best is still {t}.', { t: fmt(old) })} ${G.penalty ? tr('Bumps cost you {n} seconds.', { n: G.penalty }) : tr('Not a single bump!')}</p>`; }
     else { title = tr('{who} wins!', { who: nameOf(G.rank[0]) }); body = this.ranking(); }
     this.showResults(title, body, `<button class="btn go" id="again">${tr(G.mode === 'practice' ? 'Take turns' : 'Play again')}</button><button class="btn" id="menu">${tr('Main menu')}</button>`);
     this.on('#again', G.mode === 'practice' ? () => this.lobby('turns') : again); this.on('#menu', () => this.title());
