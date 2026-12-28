@@ -154,3 +154,8 @@ table{border-collapse:collapse;margin-top:10px}td{padding:3px 0;padding-inline-e
 @container (max-width:480px){.touching #hud .top .micb{position:absolute;top:54px;inset-inline-start:0}.touching #hud:has(.micb) .crew{inset-inline:64px 46cqw}}
 .card:has(.corner)>h2{min-height:54px;padding-inline-end:58px;margin-bottom:8px}
 @container (max-width:480px){.touching #hud:has(.micb) .top{gap:7px}.touching #hud:has(.micb) .hearts{gap:2px}.touching #hud:has(.micb) .hearts svg{width:20px}.touching #hud:has(.micb) .clock{padding-inline:8px;min-width:3.6em}.touching #hud .top .ping{position:absolute;top:47px;inset-inline-start:37px;z-index:1}}
+.list button{display:flex;align-items:center;gap:8px;width:calc(100% + 28px);min-height:44px;margin:-8px -14px -9px;padding:4px 14px;border:0;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+.list button b{flex:1;min-width:0}.list button em{font-style:normal;font-weight:700}.list button em:empty{display:none}
+.list button svg{flex:none;width:18px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;transform:rotate(180deg)}
+.list.shut button svg{transform:none}.list.shut ul{display:none}
+.list button:focus-visible{outline:3px solid var(--brass);outline-offset:-3px;border-radius:8px}

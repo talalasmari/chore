@@ -192,9 +192,15 @@ const UI = {
 
   buildHud() {
     const h = $('#hud'); if (G.mode === 'demo') return; h.hidden = false;
-    h.innerHTML = `<div class="top"><button class="btn sq" id="pz" aria-label="${tr('Pause')}">II</button>${Net.live ? Voice.button('sq') : ''}${G.mode !== 'practice' ? '<div class="clock"></div>' : ''}<div class="hearts"></div>${Net.live ? '<div class="ping"></div>' : ''}</div>${G.mode === 'practice' ? '<div class="lesson"></div>' : '<div class="list"></div>'}<div class="crew"></div>`;
+    h.innerHTML = `<div class="top"><button class="btn sq" id="pz" aria-label="${tr('Pause')}">II</button>${Net.live ? Voice.button('sq') : ''}${G.mode !== 'practice' ? '<div class="clock"></div>' : ''}<div class="hearts"></div>${Net.live ? '<div class="ping"></div>' : ''}</div>${G.mode === 'practice' ? '<div class="lesson"></div>' : '<div class="list"><button type="button" aria-expanded="true"><b></b><em dir="ltr"></em><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5.5 8 10.5 13 5.5"/></svg></button><ul></ul></div>'}<div class="crew"></div>`;
     $('#pz').addEventListener('click', () => this.pause()); this.clockEl = h.querySelector('.clock'); this.dirty = true; this.clockText = ''; this.pingEl = h.querySelector('.ping'); this.pingAt = 0; if (Net.live) Voice.paint();
+    const t = h.querySelector('.list button'); if (!t) return; this.fold();
+    // A tap by a second finger never becomes a click, so a player holding a move button needs pointerdown.
+    let pressed = false; const flip = () => { save.fold = !save.fold; persist(); this.fold(); t.blur(); };
+    t.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); pressed = true; flip(); });
+    t.addEventListener('click', e => { t.blur(); if (e.detail && pressed) { pressed = false; return; } flip(); });
   },
+  fold() { const l = $('#hud .list'); if (!l) return; l.classList.toggle('shut', !!save.fold); l.firstElementChild.setAttribute('aria-expanded', !save.fold); },
   hud() {
     if (!G.running) return;
     if (this.clockEl) { const v = G.mode === 'turns' && G.timed ? tr('{n}s', { n: Math.ceil(G.clock) }) : fmt(G.clock + (G.mode === 'trial' ? G.penalty : 0)); if (v !== this.clockText) { this.clockEl.textContent = this.clockText = v; this.clockEl.classList.toggle('low', G.mode === 'turns' && G.timed && G.clock < 8); } }
@@ -204,7 +210,9 @@ const UI = {
     if (G.mode === 'practice') { const L = Lessons.list[Math.min(G.lesson, Lessons.list.length - 1)], el = h.querySelector('.lesson'), k = save.slots[0].input.startsWith('pad') ? { l: tr('left'), r: tr('right'), a: 'B', j: 'A' } : this.touch ? { l: '◀', r: '▶', a: tr('Act'), j: tr('Jump') } : Object.fromEntries(Object.entries(save.keys[0]).map(([q, c]) => [q, keyName(c)])); const ok = Lessons.cool > 0; el.className = 'lesson' + (ok ? ' ok' : ''); el.innerHTML = ok ? `<b>${tr('Nice one!')}</b>` : tr(L.text, Object.fromEntries(Object.entries(k).map(([q, n]) => [q, `<b>${n}</b>`]))); return; }
     h.querySelector('.hearts').innerHTML = G.mode === 'turns' ? Array.from({ length: G.maxHearts }, (_, i) => HEART(i < me.hearts)).join('') : '';
     const solo = G.mode !== 'scramble' || G.watched().filter(c => !c.bot).length === 1;
-    h.querySelector('.list').innerHTML = `<b>${G.mode === 'turns' ? tr('{who}’s chores', { who: nameOf(me) }) : tr('Chores')}</b><ul>${G.list.map(id => `<li class="${solo && me.done.has(id) ? 'ok' : solo && me.carry === id ? 'now' : ''}">${tr(CHORES[id].name)}</li>`).join('')}</ul>`;
+    h.querySelector('.list b').innerHTML = G.mode === 'turns' ? tr('{who}’s chores', { who: nameOf(me) }) : tr('Chores');
+    h.querySelector('.list em').textContent = solo ? `${me.done.size}/${G.list.length}` : '';
+    h.querySelector('.list ul').innerHTML = `${G.list.map(id => `<li class="${solo && me.done.has(id) ? 'ok' : solo && me.carry === id ? 'now' : ''}">${tr(CHORES[id].name)}</li>`).join('')}`;
     if (G.mode !== 'trial') {
       h.querySelector('.crew').innerHTML = G.crew.map(c => `<div class="tag ${G.mode === 'turns' && c === me ? 'up' : ''}" style="--c:${PCOL[c.slot].main}"><canvas width="88" height="88" data-p="${c.slot}"></canvas><span><b>${nameOf(c)}${Net.live ? Voice.badge(Net.cast[c.slot]) : ''}</b>${G.mode === 'turns' ? `<span>${c === me ? tr('On shift') : c.bonus ? tr('Haunting, +{n}s saved', { n: c.bonus }) : tr('Haunting')}</span>` : ''}<div class="pips">${G.list.map((_, i) => `<i class="${i < c.done.size ? 'on' : ''}"></i>`).join('')}</div></span></div>`).join('');
       if (Net.live) Voice.paint(); h.querySelectorAll('canvas').forEach((cv, i) => this.portrait(cv, G.crew[i].kind, PCOL[G.crew[i].slot].main));

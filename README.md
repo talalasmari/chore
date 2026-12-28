@@ -36,6 +36,8 @@ The game is in English and Arabic (right to left). Switch in Settings. All text 
 Each boat has 11 to 14 chores, some with three stops. Longer chores and the boat's own trouble get worse with the difficulty.
 Chore spots can be mixed up so they move every game, and Surprise boat picks a different boat each time.
 
+During a game, tap the title of the chore list to fold it away or open it again. The device remembers the choice.
+
 ## Playing online
 
 Choose Play online, then Host a game. Send your friend the link, or the five-character code. Up to four devices can join.
